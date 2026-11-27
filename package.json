@@ -1,0 +1,28 @@
+{
+  "name": "linkedme",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal link hub, shortlink router, and project bookmark manager backed by Upstash Redis.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/self-check.mjs"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.34.9",
+    "next": "^15.3.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.7",
+    "@types/node": "^22.15.19",
+    "@types/react": "^19.1.4",
+    "@types/react-dom": "^19.1.5",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^4.1.7",
+    "typescript": "^5.8.3"
+  }
+}

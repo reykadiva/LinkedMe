@@ -27,7 +27,7 @@ export async function middleware(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Akses ditolak. Sesi admin tidak valid atau sudah berakhir.",
+            "Unauthorized. Admin session is invalid or has expired.",
         },
         { status: 401 }
       );

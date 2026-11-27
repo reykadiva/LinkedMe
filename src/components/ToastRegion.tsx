@@ -41,7 +41,7 @@ export function ToastRegion({ toasts, onDismiss }: ToastRegionProps) {
           <button
             type="button"
             onClick={() => onDismiss(toast.id)}
-            aria-label="Tutup notifikasi"
+            aria-label="Dismiss notification"
             className="inline-flex items-center justify-center min-w-11 min-h-11 -my-1.5 -mr-2 rounded text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#2A2A32]/60"
           >
             <CloseIcon className="w-4 h-4" />

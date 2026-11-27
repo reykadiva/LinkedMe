@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     return NextResponse.json(
-      { error: "Gagal memuat daftar link dari Upstash Redis." },
+      { error: "Failed to load links from Upstash Redis." },
       { status: 500 }
     );
   }
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "Payload JSON tidak valid." },
+      { error: "Invalid JSON payload." },
       { status: 400 }
     );
   }
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     return NextResponse.json(
-      { error: "Gagal menyimpan link baru ke Upstash Redis." },
+      { error: "Failed to save new link to Upstash Redis." },
       { status: 500 }
     );
   }

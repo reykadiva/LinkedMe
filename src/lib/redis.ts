@@ -4,6 +4,7 @@ import type {
   LinkStatusCheck,
   ValidatedLinkInput,
 } from "./types";
+import { normalizeCategory } from "./validation";
 
 export const REDIS_KEYS = {
   allIds: "linkedme:links:ids",
@@ -234,7 +235,7 @@ export function getStore(): KvStore {
 
   if (!url || !token) {
     throw new AppStorageError(
-      "Kredensial Upstash Redis belum diatur. Isi UPSTASH_REDIS_REST_URL dan UPSTASH_REDIS_REST_TOKEN pada environment variables.",
+      "Upstash Redis credentials are not configured. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in your environment variables.",
       503
     );
   }
@@ -242,6 +243,12 @@ export function getStore(): KvStore {
   const client = new Redis({ url, token });
   globalForStore.__linkedMeStore = new UpstashKvStore(client);
   return globalForStore.__linkedMeStore;
+}
+
+function normalizeStoredLink(item: LinkItem): LinkItem {
+  const normalizedCategory = normalizeCategory(item.category);
+  if (item.category === normalizedCategory) return item;
+  return { ...item, category: normalizedCategory };
 }
 
 export async function listAllLinks(): Promise<LinkItem[]> {
@@ -255,7 +262,7 @@ export async function listAllLinks(): Promise<LinkItem[]> {
   const items: LinkItem[] = [];
   for (const item of rawItems) {
     if (item && typeof item === "object" && typeof item.id === "string") {
-      items.push(item);
+      items.push(normalizeStoredLink(item));
     }
   }
 
@@ -269,14 +276,16 @@ export async function listAllLinks(): Promise<LinkItem[]> {
 
 export async function getLinkById(id: string): Promise<LinkItem | null> {
   const store = getStore();
-  return store.get<LinkItem>(REDIS_KEYS.link(id));
+  const item = await store.get<LinkItem>(REDIS_KEYS.link(id));
+  return item ? normalizeStoredLink(item) : null;
 }
 
 export async function getLinkBySlug(slug: string): Promise<LinkItem | null> {
   const store = getStore();
   const id = await store.get<string>(REDIS_KEYS.slug(slug.toLowerCase()));
   if (!id) return null;
-  return store.get<LinkItem>(REDIS_KEYS.link(id));
+  const item = await store.get<LinkItem>(REDIS_KEYS.link(id));
+  return item ? normalizeStoredLink(item) : null;
 }
 
 export async function createLink(input: ValidatedLinkInput): Promise<LinkItem> {
@@ -290,7 +299,7 @@ export async function createLink(input: ValidatedLinkInput): Promise<LinkItem> {
   });
   if (reserved !== "OK") {
     throw new AppStorageError(
-      `Slug "${input.slug}" sudah dipakai oleh link lain. Gunakan slug unik lainnya.`,
+      `Slug "${input.slug}" is already in use by another link. Choose a unique slug.`,
       409
     );
   }
@@ -320,10 +329,11 @@ export async function updateLink(
   input: Partial<ValidatedLinkInput> & { pinned?: boolean }
 ): Promise<LinkItem> {
   const store = getStore();
-  const existing = await store.get<LinkItem>(REDIS_KEYS.link(id));
-  if (!existing) {
-    throw new AppStorageError("Data link tidak ditemukan.", 404);
+  const rawExisting = await store.get<LinkItem>(REDIS_KEYS.link(id));
+  if (!rawExisting) {
+    throw new AppStorageError("Link not found.", 404);
   }
+  const existing = normalizeStoredLink(rawExisting);
 
   const nextSlug = input.slug ? input.slug.toLowerCase() : existing.slug;
   const slugChanged = nextSlug !== existing.slug;
@@ -334,7 +344,7 @@ export async function updateLink(
     });
     if (reserved !== "OK") {
       throw new AppStorageError(
-        `Slug "${nextSlug}" sudah dipakai oleh link lain.`,
+        `Slug "${nextSlug}" is already in use by another link.`,
         409
       );
     }
@@ -369,7 +379,7 @@ export async function deleteLink(id: string): Promise<void> {
   const store = getStore();
   const existing = await store.get<LinkItem>(REDIS_KEYS.link(id));
   if (!existing) {
-    throw new AppStorageError("Data link tidak ditemukan.", 404);
+    throw new AppStorageError("Link not found.", 404);
   }
 
   await Promise.all([
@@ -386,8 +396,9 @@ export async function recordShortlinkVisit(
   const id = await store.get<string>(REDIS_KEYS.slug(normalized));
   if (!id) return null;
 
-  const existing = await store.get<LinkItem>(REDIS_KEYS.link(id));
-  if (!existing) return null;
+  const rawExisting = await store.get<LinkItem>(REDIS_KEYS.link(id));
+  if (!rawExisting) return null;
+  const existing = normalizeStoredLink(rawExisting);
 
   const updated: LinkItem = {
     ...existing,
@@ -411,8 +422,9 @@ export async function saveLinkStatusChecks(
   const saved: LinkItem[] = [];
   await Promise.all(
     updates.map(async ({ check }, idx) => {
-      const existing = currentItems[idx];
-      if (!existing) return;
+      const rawExisting = currentItems[idx];
+      if (!rawExisting) return;
+      const existing = normalizeStoredLink(rawExisting);
       const next: LinkItem = {
         ...existing,
         lastCheck: check,

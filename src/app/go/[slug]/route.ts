@@ -20,7 +20,7 @@ function renderNotFoundHtml(slug: string, message: string, status: number) {
   const safeSlug = escapeHtml(slug);
   const safeMessage = escapeHtml(message);
   const html = `<!doctype html>
-<html lang="id" style="color-scheme: dark;">
+<html lang="en" style="color-scheme: dark;">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -93,9 +93,9 @@ function renderNotFoundHtml(slug: string, message: string, status: number) {
 <body>
   <main>
     <div class="code">HTTP ${status} · /go/${safeSlug}</div>
-    <h1>Shortlink tidak ditemukan</h1>
-    <p>${safeMessage} Path <code>/go/${safeSlug}</code> belum terdaftar atau sudah dihapus dari direktori LinkedMe.</p>
-    <a href="/">Buka Dashboard LinkedMe</a>
+    <h1>Shortlink not found</h1>
+    <p>${safeMessage} The path <code>/go/${safeSlug}</code> is not registered or has been removed from LinkedMe.</p>
+    <a href="/">Open LinkedMe Dashboard</a>
   </main>
 </body>
 </html>`;
@@ -117,7 +117,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     if (!visited) {
       return renderNotFoundHtml(
         slug,
-        "Tujuan pengalihan tidak tersedia.",
+        "Redirect target is unavailable.",
         404
       );
     }
@@ -135,7 +135,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     }
     return renderNotFoundHtml(
       slug,
-      "Terjadi gangguan saat membaca penyimpanan Redis.",
+      "A storage error occurred while reading from Redis.",
       500
     );
   }

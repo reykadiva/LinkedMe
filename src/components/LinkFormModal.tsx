@@ -125,7 +125,7 @@ export function LinkFormModal({
       };
 
       if (!response.ok || !data.link) {
-        setError(data.error || "Gagal menyimpan data link.");
+        setError(data.error || "Failed to save link.");
         setSubmitting(false);
         return;
       }
@@ -133,7 +133,7 @@ export function LinkFormModal({
       onSaved(data.link, !editingLink);
       onClose();
     } catch {
-      setError("Gagal menghubungi server saat menyimpan link.");
+      setError("Unable to reach the server while saving the link.");
       setSubmitting(false);
     }
   }
@@ -161,16 +161,16 @@ export function LinkFormModal({
               id="link-modal-title"
               className="text-lg font-semibold text-[#F4F4F6]"
             >
-              {editingLink ? "Edit Bookmark Link" : "Tambah Link Baru"}
+              {editingLink ? "Edit Bookmark Link" : "Add New Link"}
             </h2>
             <p className="text-xs text-[#9494A1] mt-0.5">
-              Simpan URL tujuan beserta custom shortlink /go/[slug] di Upstash Redis.
+              Save a destination URL with a custom /go/[slug] shortlink in Upstash Redis.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup dialog form link"
+            aria-label="Close link form dialog"
             className="inline-flex items-center justify-center min-w-11 min-h-11 -mr-2 rounded-md text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#18181E]"
           >
             <CloseIcon className="w-4 h-4" />
@@ -183,7 +183,7 @@ export function LinkFormModal({
               htmlFor="field-title"
               className="block text-sm font-medium text-[#F4F4F6] mb-1.5"
             >
-              Judul Link
+              Title
             </label>
             <input
               id="field-title"
@@ -192,7 +192,7 @@ export function LinkFormModal({
               maxLength={120}
               value={title}
               onChange={(e) => handleTitleChange(e.target.value)}
-              placeholder="Contoh: API Gateway Produksi"
+              placeholder="e.g. Production API Gateway"
               className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3.5 py-2 text-sm text-[#F4F4F6] placeholder:text-[#9494A1]"
             />
           </div>
@@ -202,7 +202,7 @@ export function LinkFormModal({
               htmlFor="field-url"
               className="block text-sm font-medium text-[#F4F4F6] mb-1.5"
             >
-              URL Tujuan
+              Destination URL
             </label>
             <input
               id="field-url"
@@ -211,7 +211,7 @@ export function LinkFormModal({
               inputMode="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://api.domainkamu.dev"
+              placeholder="https://api.yourdomain.dev"
               className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3.5 py-2 font-mono text-sm text-[#F4F4F6] placeholder:text-[#9494A1]"
             />
           </div>
@@ -223,7 +223,7 @@ export function LinkFormModal({
                   htmlFor="field-slug"
                   className="text-sm font-medium text-[#F4F4F6]"
                 >
-                  Custom Slug Pendek
+                  Custom Short Slug
                 </label>
                 <button
                   type="button"
@@ -233,7 +233,7 @@ export function LinkFormModal({
                   }}
                   className="min-h-11 px-2 -my-2 font-mono text-xs text-[#BDBDC7] hover:text-[#F4F4F6] rounded"
                 >
-                  Slug Acak
+                  Random Slug
                 </button>
               </div>
               <div className="flex items-center rounded-md border border-[#636370] bg-[#18181E] focus-within:outline-2 focus-within:outline-[#F4F4F6] focus-within:outline-offset-2">
@@ -248,7 +248,9 @@ export function LinkFormModal({
                   value={slug}
                   onChange={(e) => {
                     setSlugTouched(true);
-                    setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ""));
+                    setSlug(
+                      e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, "")
+                    );
                   }}
                   placeholder="api-prod"
                   className="w-full min-h-11 bg-transparent pr-3 py-2 font-mono text-sm text-[#F4F4F6] placeholder:text-[#9494A1] focus:outline-none"
@@ -264,7 +266,7 @@ export function LinkFormModal({
                 htmlFor="field-category"
                 className="block text-sm font-medium text-[#F4F4F6] mb-1.5"
               >
-                Kategori
+                Category
               </label>
               <select
                 id="field-category"
@@ -286,14 +288,14 @@ export function LinkFormModal({
               htmlFor="field-tags"
               className="block text-sm font-medium text-[#F4F4F6] mb-1.5"
             >
-              Multi-Tag (pisahkan dengan koma)
+              Tags (comma-separated)
             </label>
             <input
               id="field-tags"
               type="text"
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
-              placeholder="nextjs, vercel, utama"
+              placeholder="nextjs, vercel, production"
               className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3.5 py-2 text-sm text-[#F4F4F6] placeholder:text-[#9494A1]"
             />
             {parsedPreviewTags.length > 0 && (
@@ -315,7 +317,7 @@ export function LinkFormModal({
               htmlFor="field-note"
               className="block text-sm font-medium text-[#F4F4F6] mb-1.5"
             >
-              Catatan Singkat (opsional)
+              Short Note (optional)
             </label>
             <textarea
               id="field-note"
@@ -323,7 +325,7 @@ export function LinkFormModal({
               maxLength={500}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Catatan environment, port layanan, atau konteks repo..."
+              placeholder="Environment details, service port, or repository notes..."
               className="w-full rounded-md border border-[#636370] bg-[#18181E] px-3.5 py-2.5 text-sm text-[#F4F4F6] placeholder:text-[#9494A1]"
             />
           </div>
@@ -336,7 +338,7 @@ export function LinkFormModal({
               className="w-4 h-4 accent-[#F4F4F6]"
             />
             <span className="text-sm text-[#F4F4F6]">
-              Sematkan di bagian atas sebagai link favorit (Pin)
+              Pin to top as a favorite link
             </span>
           </label>
 
@@ -355,7 +357,7 @@ export function LinkFormModal({
               onClick={onClose}
               className="min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-4 py-2 text-sm font-medium text-[#F4F4F6] hover:bg-[#2A2A32]"
             >
-              Batal
+              Cancel
             </button>
             <button
               type="submit"
@@ -363,10 +365,10 @@ export function LinkFormModal({
               className="min-h-11 rounded-md bg-[#F4F4F6] px-5 py-2 text-sm font-semibold text-[#09090B] hover:bg-white active:bg-[#D4D4DC] disabled:bg-[#2A2A32] disabled:text-[#9494A1]"
             >
               {submitting
-                ? "Menyimpan..."
+                ? "Saving..."
                 : editingLink
-                  ? "Simpan Perubahan"
-                  : "Simpan Link"}
+                  ? "Save Changes"
+                  : "Save Link"}
             </button>
           </div>
         </form>

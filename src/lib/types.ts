@@ -4,7 +4,7 @@ export const LINK_CATEGORIES = [
   "Database",
   "Panel",
   "Docs",
-  "Lainnya",
+  "Other",
 ] as const;
 
 export type LinkCategory = (typeof LINK_CATEGORIES)[number];

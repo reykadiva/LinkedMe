@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       const minutes = Math.ceil(rateStatus.retryAfterSeconds / 60);
       return NextResponse.json(
         {
-          error: `Terlalu banyak percobaan login gagal. Coba lagi dalam ${minutes} menit (${rateStatus.retryAfterSeconds} detik).`,
+          error: `Too many failed login attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"} (${rateStatus.retryAfterSeconds}s).`,
           retryAfterSeconds: rateStatus.retryAfterSeconds,
         },
         {
@@ -42,19 +42,21 @@ export async function POST(request: NextRequest) {
       body = await request.json();
     } catch {
       return NextResponse.json(
-        { error: "Format permintaan JSON tidak valid." },
+        { error: "Invalid JSON request body." },
         { status: 400 }
       );
     }
 
     const password =
-      body && typeof body === "object" && typeof (body as { password?: unknown }).password === "string"
+      body &&
+      typeof body === "object" &&
+      typeof (body as { password?: unknown }).password === "string"
         ? (body as { password: string }).password
         : "";
 
     if (!password) {
       return NextResponse.json(
-        { error: "Password admin wajib diisi." },
+        { error: "Admin password is required." },
         { status: 400 }
       );
     }
@@ -63,9 +65,10 @@ export async function POST(request: NextRequest) {
     if (!matched) {
       const updatedLimit = await recordFailedLoginAttempt(ip);
       if (!updatedLimit.allowed) {
+        const minutes = Math.ceil(updatedLimit.retryAfterSeconds / 60);
         return NextResponse.json(
           {
-            error: `Password salah. Akses dikunci sementara selama ${Math.ceil(updatedLimit.retryAfterSeconds / 60)} menit karena batas percobaan terlampaui.`,
+            error: `Incorrect password. Access temporarily locked for ${minutes} minute${minutes === 1 ? "" : "s"} due to too many failed attempts.`,
             retryAfterSeconds: updatedLimit.retryAfterSeconds,
           },
           {
@@ -77,7 +80,7 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json(
         {
-          error: `Password admin tidak sesuai. Sisa percobaan: ${updatedLimit.remaining}.`,
+          error: `Incorrect admin password. Remaining attempts: ${updatedLimit.remaining}.`,
         },
         { status: 401 }
       );
@@ -96,7 +99,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     return NextResponse.json(
-      { error: "Gagal memproses autentikasi karena gangguan server." },
+      { error: "Failed to process authentication due to a server error." },
       { status: 500 }
     );
   }

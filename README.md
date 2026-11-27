@@ -1,109 +1,109 @@
 # LinkedMe
 
-LinkedMe adalah aplikasi web personal link hub, pengelola bookmark proyek, dan shortlink router pribadi (`/go/[slug]`) yang dibangun menggunakan Next.js App Router, TypeScript, Tailwind CSS, dan Upstash Redis. Aplikasi ini dirancang khusus untuk pemakaian harian developer tunggal yang membutuhkan satu direktori terpusat dengan tampilan monokrom gelap permanen, pencarian keyboard instan, pemantau status HTTP, serta proteksi sesi privat tanpa registrasi publik.
+LinkedMe is a personal link hub, project bookmark manager, and custom shortlink router (`/go/[slug]`) built with Next.js App Router, TypeScript, Tailwind CSS, and Upstash Redis. Designed for daily use by a solo developer, it combines a permanent monochrome dark interface, instant keyboard-driven search, server-side HTTP uptime monitoring, and private single-owner session authentication without public signups.
 
 ---
 
-## Daftar Isi
+## Table of Contents
 
-1. [Ringkasan Proyek dan Masalah yang Diselesaikan](#1-ringkasan-proyek-dan-masalah-yang-diselesaikan)
-2. [Daftar Fitur Lengkap](#2-daftar-fitur-lengkap)
-3. [Arsitektur Sistem dan Tech Stack](#3-arsitektur-sistem-dan-tech-stack)
-4. [Desain Struktur Key Data pada Upstash Redis](#4-desain-struktur-key-data-pada-upstash-redis)
-5. [Keamanan Autentikasi Cookie, Rate Limiter, dan SSRF Guard](#5-keamanan-autentikasi-cookie-rate-limiter-dan-ssrf-guard)
-6. [Struktur Direktori](#6-struktur-direktori)
-7. [Daftar Environment Variables](#7-daftar-environment-variables)
-8. [Panduan Instalasi Lokal Langkah demi Langkah](#8-panduan-instalasi-lokal-langkah-demi-langkah)
-9. [Panduan Menghubungkan Upstash Redis lewat Vercel Storage](#9-panduan-menghubungkan-upstash-redis-lewat-vercel-storage)
-10. [Panduan Deploy ke Vercel](#10-panduan-deploy-ke-vercel)
-11. [Roadmap Pengembangan](#11-roadmap-pengembangan)
-
----
-
-## 1. Ringkasan Proyek dan Masalah yang Diselesaikan
-
-Developer yang mengelola banyak repositori, layanan mikro, staging deployment, panel VPS, konsol database cloud, dan dokumentasi teknis sering menghadapi tiga masalah berulang:
-
-1. **Fragmentasi bookmark lintas perangkat**: Bookmark browser tersimpan lokal per profil atau per perangkat, sulit diakses cepat saat berpindah workstation atau perangkat mobile.
-2. **URL internal yang panjang dan sulit diingat**: Endpoint preview deployment, dashboard observabilitas, atau konsol database jarang memiliki path pendek yang konsisten seperti `/go/db-prod` atau `/go/panel-vps`.
-3. **Ketidakpastian status layanan**: Sebelum membuka dashboard atau membagikan tautan proyek ke rekan tim, pemilik sering perlu memastikan apakah endpoint tujuan sedang aktif (`Online`), melambat (`Slow`), atau mengalami gangguan (`Down`).
-
-LinkedMe menyatukan ketiga kebutuhan tersebut ke dalam satu aplikasi ringan berbasis serverless. Seluruh data disimpan di Upstash Redis melalui protokol HTTP REST sehingga kompatibel penuh dengan lingkungan serverless dan Edge di Vercel tanpa masalah koneksi TCP menggantung.
+1. [Overview & Problems Solved](#1-overview--problems-solved)
+2. [Feature Summary](#2-feature-summary)
+3. [System Architecture & Tech Stack](#3-system-architecture--tech-stack)
+4. [Upstash Redis Key Design](#4-upstash-redis-key-design)
+5. [Cookie Authentication, Rate Limiting, & SSRF Protection](#5-cookie-authentication-rate-limiting--ssrf-protection)
+6. [Directory Structure](#6-directory-structure)
+7. [Environment Variables](#7-environment-variables)
+8. [Local Setup Guide](#8-local-setup-guide)
+9. [Connecting Upstash Redis via Vercel Storage](#9-connecting-upstash-redis-via-vercel-storage)
+10. [Deploying to Vercel](#10-deploying-to-vercel)
+11. [Roadmap](#11-roadmap)
 
 ---
 
-## 2. Daftar Fitur Lengkap
+## 1. Overview & Problems Solved
 
-- **Autentikasi pemilik tunggal (single-owner gate)**: Tanpa halaman pendaftaran publik dan tanpa manajemen multi-user yang membebani aplikasi. Login hanya memvalidasi `ADMIN_PASSWORD` dan menandatangani cookie sesi HTTP-only menggunakan `AUTH_SECRET`.
-- **Proteksi brute force berbasis Redis**: Membatasi percobaan login gagal berdasarkan alamat IP klien (maksimal 5 kegagalan dalam jendela 15 menit) lengkap dengan header `Retry-After`.
-- **Manajemen CRUD link menyeluruh**: Menyimpan `id`, judul, URL tujuan, custom slug pendek unik, kategori (`Project`, `Hosting`, `Database`, `Panel`, `Docs`, `Lainnya`), multi-tag, catatan singkat, status pin favorit, total klik, waktu akses terakhir, dan hasil cek status HTTP terakhir.
-- **Reservasi slug atomik**: Mencegah tabrakan shortlink menggunakan operasi `SET ... NX` di Upstash Redis saat pembuatan maupun perubahan slug.
-- **Personal shortlink redirector (`/go/[slug]`)**: Mengalihkan pengunjung secara langsung menggunakan HTTP `307 Temporary Redirect` (`Cache-Control: no-store`), menambah total klik, serta memperbarui stempel waktu `lastAccessedAt`. Jika slug tidak terdaftar, server mengembalikan halaman `404` bermode gelap yang bersih.
-- **Command Palette instan (`Ctrl+K` / `Cmd+K`)**: Pencarian cepat lintas judul, URL, slug, kategori, catatan, dan tag dengan dukungan navigasi keyboard penuh (`ArrowUp`, `ArrowDown`, `Enter`, `Escape`) serta perintah cepat pembuatan link (`Alt+N`) dan ping massal.
-- **Salin satu klik dengan umpan balik halus**: Tombol salin terpisah untuk shortlink `/go/[slug]` maupun URL asli, dilengkapi indikator centang sesaat dan notifikasi toast aksesibel (`aria-live="polite"`).
-- **Server-side HTTP Ping & Uptime Checker**: Pengecekan status URL secara satuan atau massal (konkurensi terkendali maksimal 6 koneksi paralel, fallback otomatis dari `HEAD` ke `GET` bila server mengembalikan `405`/`501`, batas waktu 8 detik, dan pelindung SSRF). Menampilkan status `Online` (< 800ms), `Slow` (>= 800ms), atau `Down` beserta kode status HTTP dan latensi milidetik.
-- **Filter multi-dimensi dan pengurutan**: Filter berdasarkan kategori, status pin favorit, status uptime (`Online`, `Slow`, `Down`, `Belum Dicek`), multi-tag dinamis, dan kata kunci, ditambah pengurutan naik/turun (`ASC`/`DESC`) menurut waktu ubah, tanggal buat, total klik, waktu akses terakhir, atau abjad judul.
-- **Backup & Restore JSON**: Ekspor seluruh koleksi beserta metadata telemetri ke file `linkedme-backup-YYYY-MM-DD.json`, serta pemulihan data melalui unggah file atau tempel JSON dalam mode **Merge** (gabungkan) maupun **Replace** (ganti penuh).
-- **Permanent monochrome dark UI**: Antarmuka monokrom gelap permanen tanpa tombol light mode, telah diverifikasi memenuhi standar kontras WCAG AA (rasio teks 5.9:1 hingga 18.1:1, batas kontrol interaktif >= 3.18:1, serta area sentuh minimal 44x44px di layar mobile).
+Developers managing multiple repositories, microservices, staging deployments, VPS control panels, cloud database consoles, and internal docs run into three recurring friction points:
+
+1. **Cross-device bookmark fragmentation**: Browser bookmarks stay locked to individual profiles and machines, making them hard to reach when switching workstations or checking a service from mobile.
+2. **Long, forgettable internal URLs**: Preview deployments, observability dashboards, and database consoles rarely come with memorable short paths such as `/go/db-prod` or `/go/vps-panel`.
+3. **Unknown endpoint health before opening**: Before clicking into a panel or sharing a project URL, you often want to know whether the target is `Online`, `Slow`, or `Down`.
+
+LinkedMe consolidates all three workflows into a lightweight serverless web app. Data is stored in Upstash Redis over HTTP REST, making it compatible with Vercel Serverless and Edge runtimes without persistent TCP connection pools.
 
 ---
 
-## 3. Arsitektur Sistem dan Tech Stack
+## 2. Feature Summary
 
-### Tech Stack Utama
+- **Single-owner private authentication**: No public registration or multi-tenant overhead. Sign-in validates `ADMIN_PASSWORD` and issues a signed HTTP-only session cookie using `AUTH_SECRET`.
+- **Redis-backed brute-force protection**: Rate-limits failed login attempts per client IP (maximum 5 failed attempts per 15-minute window) and returns standard `Retry-After` headers.
+- **Full link CRUD**: Stores `id`, title, destination URL, unique custom short slug, category (`Project`, `Hosting`, `Database`, `Panel`, `Docs`, `Other`), multi-tags, short note, favorite pin status, total click count, last accessed timestamp, and last HTTP status check result.
+- **Atomic slug reservation**: Prevents shortlink collisions using `SET ... NX` in Upstash Redis during creation and slug updates.
+- **Personal shortlink redirector (`/go/[slug]`)**: Redirects visitors via HTTP `307 Temporary Redirect` (`Cache-Control: no-store`), increments total clicks, and updates `lastAccessedAt`. Unknown slugs render a clean dark `404` page.
+- **Command Palette (`Ctrl+K` / `Cmd+K`)**: Instant search across titles, URLs, slugs, categories, notes, and tags with full keyboard navigation (`ArrowUp`, `ArrowDown`, `Enter`, `Escape`), plus quick actions for creating a link (`Alt+N`) and running a bulk ping.
+- **One-click copy with toast feedback**: Separate copy buttons for the `/go/[slug]` shortlink and original URL, paired with inline checkmark feedback and accessible `aria-live="polite"` toast notifications.
+- **Server-side HTTP Ping & Uptime Checker**: Checks URLs individually or in bulk (bounded concurrency of 6 parallel checks, automatic `HEAD` to `GET` fallback on `405`/`501`, 8-second timeout, and SSRF protection). Reports `Online` (< 800ms), `Slow` (>= 800ms), or `Down` alongside HTTP status codes and millisecond latency.
+- **Multi-dimensional filtering & sorting**: Filter by category, pinned status, uptime status (`Online`, `Slow`, `Down`, `Unchecked`), dynamic tags, and keyword search; sort ascending or descending by last updated, created date, total clicks, last accessed time, or title.
+- **JSON Backup & Restore**: Export all links with telemetry metadata to `linkedme-backup-YYYY-MM-DD.json`, and restore via file upload or raw JSON paste in **Merge** or **Replace All** mode.
+- **Permanent monochrome dark UI**: No light-mode toggle. Verified against WCAG AA contrast ratios (5.9:1 to 18.1:1 for text, >= 3.18:1 for interactive borders) and minimum 44x44px touch targets on mobile.
 
-| Lapisan | Teknologi | Peran dalam Sistem |
+---
+
+## 3. System Architecture & Tech Stack
+
+### Core Tech Stack
+
+| Layer | Technology | Role |
 | :--- | :--- | :--- |
-| Framework | Next.js 15 (App Router) | Server Components, Route Handlers, dan Edge Middleware |
-| Bahasa | TypeScript 5 (`strict: true`) | Keamanan tipe end-to-end antara skema Redis, API, dan UI |
-| Styling | Tailwind CSS v4 + CSS Variables | Sistem desain monokrom gelap responsif tanpa runtime CSS-in-JS |
-| Tipografi | `IBM Plex Sans` & `IBM Plex Mono` | Keterbacaan label UI padat dan keselarasan kolom URL/latensi |
-| Database Cloud | Upstash Redis (`@upstash/redis`) | Penyimpanan utama berbasis HTTP REST untuk serverless & Edge |
-| Kriptografi Sesi | Web Crypto API (`crypto.subtle`) | Tanda tangan HMAC-SHA256 dan komparasi password waktu konstan |
-| Target Deployment | Vercel | Hosting serverless zero-config dengan integrasi Vercel Storage |
+| Framework | Next.js 15 (App Router) | Server Components, Route Handlers, and Edge Middleware |
+| Language | TypeScript 5 (`strict: true`) | End-to-end type safety across Redis models, API routes, and UI |
+| Styling | Tailwind CSS v4 + CSS Variables | Responsive monochrome dark design tokens with zero CSS-in-JS runtime |
+| Typography | `IBM Plex Sans` & `IBM Plex Mono` | Legible compact UI labels and aligned tabular URLs/latencies |
+| Cloud Database | Upstash Redis (`@upstash/redis`) | Primary HTTP REST key-value store for Serverless and Edge |
+| Session Crypto | Web Crypto API (`crypto.subtle`) | HMAC-SHA256 cookie signing and constant-time password comparison |
+| Hosting | Vercel | Zero-config serverless deployment with Vercel Storage integration |
 
-### Alur Arsitektur Permintaan
+### Request Flow
 
 ```mermaid
 flowchart TD
-    Client["Browser Pemilik / Pengunjung Shortlink"] --> MW["Next.js Edge Middleware (src/middleware.ts)"]
-    MW -->|"/go/[slug] (Publik)"| GoRoute["GET /go/[slug] Route Handler"]
-    MW -->|"/api/auth/* (Publik)"| AuthRoute["POST /api/auth/login & logout"]
-    MW -->|"Cookie Valid"| AppShell["SSR HomePage (src/app/page.tsx) & Protected API"]
-    MW -->|"Cookie Kosong / Tidak Valid"| Reject["Redirect /login atau HTTP 401 JSON"]
+    Client["Owner Browser / Shortlink Visitor"] --> MW["Next.js Edge Middleware (src/middleware.ts)"]
+    MW -->|"/go/[slug] (Public)"| GoRoute["GET /go/[slug] Route Handler"]
+    MW -->|"/api/auth/* (Public)"| AuthRoute["POST /api/auth/login & logout"]
+    MW -->|"Valid Session Cookie"| AppShell["SSR HomePage (src/app/page.tsx) & Protected API"]
+    MW -->|"Missing / Invalid Cookie"| Reject["Redirect /login or HTTP 401 JSON"]
 
-    GoRoute -->|"GET slug -> INCR klik -> 307 Redirect"| Redis[("Upstash Redis REST")]
-    AuthRoute -->|"Cek & Catat Rate Limit IP"| Redis
+    GoRoute -->|"GET slug -> increment clicks -> 307 Redirect"| Redis[("Upstash Redis REST")]
+    AuthRoute -->|"Check & Record IP Rate Limit"| Redis
     AppShell -->|"SMEMBERS + MGET / SET NX / DEL"| Redis
     AppShell -->|"POST /api/ping"| PingEngine["Server-Side Uptime Checker + SSRF Guard"]
-    PingEngine -->|"HEAD/GET (Timeout 8s)"| ExternalTarget["Endpoint Proyek Eksternal"]
-    PingEngine -->|"Simpan lastCheck"| Redis
+    PingEngine -->|"HEAD/GET (8s Timeout)"| ExternalTarget["External Project Endpoint"]
+    PingEngine -->|"Persist lastCheck"| Redis
 ```
 
 ---
 
-## 4. Desain Struktur Key Data pada Upstash Redis
+## 4. Upstash Redis Key Design
 
-Seluruh data disimpan di bawah namespace `linkedme:` agar bersih, tidak berbenturan bila instance Redis digunakan bersama proyek lain, dan dapat diambil dalam jumlah round-trip minimal.
+All keys live under the `linkedme:` namespace so data stays isolated if an Upstash instance is shared across projects and can be fetched in minimal round-trips.
 
-| Pola Key Redis | Tipe Data Redis | TTL | Fungsi & Isi Data |
+| Redis Key Pattern | Data Type | TTL | Purpose |
 | :--- | :--- | :--- | :--- |
-| `linkedme:links:ids` | `SET` | Permanen | Himpunan seluruh UUID link aktif untuk pembacaan massal via `SMEMBERS` dilanjutkan satu panggilan `MGET`. |
-| `linkedme:link:{id}` | `STRING` (JSON) | Permanen | Dokumen JSON utuh bertipe `LinkItem` untuk satu bookmark. |
-| `linkedme:slug:{slug}` | `STRING` | Permanen | Indeks unik pemetaan `slug` huruf kecil menuju `{id}` berkecepatan `O(1)`. Dipesan secara atomik memakai flag `NX`. |
-| `linkedme:ratelimit:login:{ip}` | `STRING` (Integer) | `900` detik | Penghitung kegagalan login per alamat IP klien. Otomatis kedaluwarsa setelah 15 menit atau dihapus segera saat login berhasil. |
+| `linkedme:links:ids` | `SET` | Persistent | Set of all active link UUIDs for batch loading via `SMEMBERS` followed by a single `MGET`. |
+| `linkedme:link:{id}` | `STRING` (JSON) | Persistent | Full JSON document (`LinkItem`) for one bookmark record. |
+| `linkedme:slug:{slug}` | `STRING` | Persistent | Unique lowercase `slug` -> `{id}` index with `O(1)` lookup. Reserved atomically via `NX`. |
+| `linkedme:ratelimit:login:{ip}` | `STRING` (Integer) | `900` seconds | Failed login counter per client IP. Expires automatically after 15 minutes or clears immediately on successful login. |
 
-### Contoh Dokumen `linkedme:link:{id}`
+### Example `linkedme:link:{id}` Document
 
 ```json
 {
   "id": "9f8c2b34-61f0-4a8e-9b3a-1e72c8b09d12",
-  "title": "API Gateway Produksi",
-  "url": "https://api.contohdomain.dev/health",
+  "title": "Production API Gateway",
+  "url": "https://api.example.dev/health",
   "slug": "api-prod",
   "category": "Project",
-  "tags": ["nextjs", "produksi", "utama"],
-  "note": "Endpoint healthcheck utama cluster Asia Tenggara",
+  "tags": ["nextjs", "production", "primary"],
+  "note": "Primary healthcheck endpoint for the Southeast Asia cluster",
   "pinned": true,
   "clicks": 42,
   "lastAccessedAt": "2026-11-27T08:15:30.000Z",
@@ -118,116 +118,116 @@ Seluruh data disimpan di bawah namespace `linkedme:` agar bersih, tidak berbentu
 }
 ```
 
-### Konsistensi Indeks
+### Index Consistency
 
-- **Saat membuat link (`createLink`)**: Sistem menjalankan `SET linkedme:slug:{slug} {id} NX` terlebih dahulu. Apabila bernilai `null`, slug sudah terpakai dan server mengembalikan HTTP `409 Conflict` tanpa menimpa data lama.
-- **Saat memperbarui slug (`updateLink`)**: Slug baru dikunci memakai `SET ... NX`, objek `linkedme:link:{id}` diperbarui, kemudian indeks `linkedme:slug:{oldSlug}` dihapus.
-- **Saat menghapus link (`deleteLink`)**: Key `linkedme:link:{id}` dan `linkedme:slug:{slug}` dihapus bersamaan dengan `SREM linkedme:links:ids {id}`.
+- **Creating a link (`createLink`)**: Runs `SET linkedme:slug:{slug} {id} NX` first. If it returns `null`, the slug is already taken and the API returns HTTP `409 Conflict` without overwriting existing records.
+- **Updating a slug (`updateLink`)**: Atomically reserves the new slug with `SET ... NX`, writes the updated `linkedme:link:{id}` record, then deletes `linkedme:slug:{oldSlug}`.
+- **Deleting a link (`deleteLink`)**: Deletes `linkedme:link:{id}` and `linkedme:slug:{slug}` alongside `SREM linkedme:links:ids {id}`.
 
 ---
 
-## 5. Keamanan Autentikasi Cookie, Rate Limiter, dan SSRF Guard
+## 5. Cookie Authentication, Rate Limiting, & SSRF Protection
 
-### 1. Verifikasi Password Waktu Konstan (Constant-Time Comparison)
+### 1. Constant-Time Password Verification
 
-Input password dari klien dan nilai `ADMIN_PASSWORD` di server masing-masing di-hash terlebih dahulu menggunakan `SHA-256` melalui Web Crypto API menghasilkan digest tetap sepanjang 32 byte, lalu dibandingkan byte demi byte memakai operasi bitwise XOR (`diff |= a[i] ^ b[i]`). Teknik ini menutup celah *timing attack* termasuk kebocoran panjang karakter password admin.
+Both the submitted password and `ADMIN_PASSWORD` are hashed with `SHA-256` via the Web Crypto API to produce fixed 32-byte digests, then compared byte-by-byte using bitwise XOR (`diff |= a[i] ^ b[i]`). This prevents timing side-channel leaks, including password length leakage.
 
 ### 2. Signed HTTP-Only Session Cookie
 
-Saat password terverifikasi, server menerbitkan token berformat:
+Upon successful verification, the server issues a token formatted as:
 
 ```text
 owner.<issuedAtUnix>.<expiresAtUnix>.<hmacSha256Hex>
 ```
 
-Payload ditandatangani menggunakan `HMAC-SHA256` dengan kunci rahasia `AUTH_SECRET`. Cookie disimpan memakai atribut keamanan berikut:
+The payload is signed using `HMAC-SHA256` with `AUTH_SECRET`. Cookie attributes:
 
-- `HttpOnly`: Tidak dapat dibaca oleh JavaScript sisi klien (`document.cookie`), memitigasi pencurian sesi lewat XSS.
-- `SameSite=Lax`: Melindungi navigasi lintas situs dari pengiriman cookie tanpa izin pada permintaan mutasi.
-- `Secure`: Aktif otomatis pada `NODE_ENV=production` sehingga cookie hanya dikirim melalui HTTPS.
-- `Path=/` & `Max-Age=604800` (7 hari): Masa berlaku diverifikasi ulang secara kriptografis baik di `src/middleware.ts` maupun di setiap Server Component dan Route Handler (`requireApiAuth`).
+- `HttpOnly`: Prevents client-side JavaScript (`document.cookie`) from reading the token, mitigating XSS session theft.
+- `SameSite=Lax`: Protects state-changing requests against cross-site cookie attachment.
+- `Secure`: Enabled automatically when `NODE_ENV=production` so cookies travel exclusively over HTTPS.
+- `Path=/` & `Max-Age=604800` (7 days): Verified cryptographically in `src/middleware.ts`, Server Components, and all protected API handlers (`requireApiAuth`).
 
-### 3. Rate Limiter Login Berbasis Redis
+### 3. Redis-Backed Login Rate Limiter
 
-Setiap percobaan login memeriksa `linkedme:ratelimit:login:{ip}`. Jika percobaan gagal mencapai 5 kali dalam rentang 15 menit (`900` detik), endpoint `/api/auth/login` langsung menolak permintaan dengan status HTTP `429 Too Many Requests` beserta header standar `Retry-After` sebelum menyentuh proses verifikasi password. Ketika login berhasil sebelum batas terlampaui, penghitung pada IP tersebut langsung dibersihkan (`DEL`).
+Every login attempt checks `linkedme:ratelimit:login:{ip}`. Once failed attempts reach 5 within a 15-minute window (`900` seconds), `/api/auth/login` immediately returns HTTP `429 Too Many Requests` with a `Retry-After` header before password verification runs. A successful login clears the IP counter (`DEL`).
 
-### 4. Perlindungan SSRF pada Uptime Checker
+### 4. SSRF Protection on the Uptime Checker
 
-Karena endpoint `/api/ping` melakukan permintaan HTTP dari sisi server, fungsi `isSafePingTarget` di `src/lib/validation.ts` memvalidasi URL awal maupun setiap target pengalihan (`Location` header hingga 4 lompatan) untuk memblokir:
+Because `/api/ping` issues outbound HTTP requests from the server, `isSafePingTarget` in `src/lib/validation.ts` inspects the initial URL and every redirect `Location` target (up to 4 hops) to block:
 
-- Loopback dan host lokal (`localhost`, `127.0.0.0/8`, `::1`, `0.0.0.0`, akhiran `.local` dan `.internal`)
-- Jaringan privat RFC 1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) dan Carrier-Grade NAT (`100.64.0.0/10`)
-- Endpoint metadata cloud link-local (`169.254.0.0/16` dan `fe80::/10`)
+- Loopback and local hosts (`localhost`, `127.0.0.0/8`, `::1`, `0.0.0.0`, `.local`, `.internal`)
+- RFC 1918 private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) and Carrier-Grade NAT (`100.64.0.0/10`)
+- Link-local cloud metadata addresses (`169.254.0.0/16` and `fe80::/10`)
 
 ---
 
-## 6. Struktur Direktori
+## 6. Directory Structure
 
 ```text
 LinkedMe/
-├── AGENTS.md                        # Aturan kerja permanen repositori & disiplin kualitas
-├── DESIGN.md                        # Spesifikasi sistem desain monokrom gelap & rasio kontras
-├── .env.example                     # Template environment variables
-├── next.config.ts                   # Konfigurasi Next.js
-├── package.json                     # Dependensi & skrip proyek
-├── postcss.config.mjs               # Konfigurasi PostCSS Tailwind CSS v4
-├── tsconfig.json                    # Konfigurasi TypeScript strict
+├── AGENTS.md                        # Permanent repository rules and engineering standards
+├── DESIGN.md                        # Monochrome dark design tokens and contrast specs
+├── .env.example                     # Environment variable template
+├── next.config.ts                   # Next.js configuration
+├── package.json                     # Dependencies and npm scripts
+├── postcss.config.mjs               # Tailwind CSS v4 PostCSS config
+├── tsconfig.json                    # Strict TypeScript config
 ├── scripts/
-│   └── self-check.mjs               # Pengujian otomatis kriptografi sesi, validasi, SSRF, & kualitas teks
+│   └── self-check.mjs               # Automated checks for HMAC, SSRF, category normalization, and text hygiene
 └── src/
-    ├── middleware.ts                # Gatekeeper sesi di Edge untuk halaman utama & API
+    ├── middleware.ts                # Edge session gatekeeper for pages and API routes
     ├── app/
-    │   ├── globals.css              # Variabel tema gelap, kursor interaktif, & aksesibilitas fokus
-    │   ├── icon.svg                 # Ikon aplikasi vektor monokrom
-    │   ├── layout.tsx               # Root layout HTML berbahasa Indonesia & pemuatan font IBM Plex
-    │   ├── page.tsx                 # Halaman utama Server Component (proteksi sesi + SSR data awal)
+    │   ├── globals.css              # Dark theme variables, pointer affordances, focus styles
+    │   ├── icon.svg                 # Monochrome vector app icon
+    │   ├── layout.tsx               # Root HTML layout (lang="en") and IBM Plex font loading
+    │   ├── page.tsx                 # Protected SSR home page loading initial links
     │   ├── login/
-    │   │   └── page.tsx             # Halaman autentikasi pemilik tunggal
+    │   │   └── page.tsx             # Single-owner login page
     │   ├── go/
     │   │   └── [slug]/
-    │   │       └── route.ts         # Personal shortlink redirector (/go/[slug]) + pencatat klik
+    │   │       └── route.ts         # Public shortlink redirector (/go/[slug]) + click tracker
     │   └── api/
     │       ├── auth/
-    │       │   ├── login/route.ts   # Verifikasi password, rate limit Redis, & penerbitan cookie
-    │       │   └── logout/route.ts  # Penghapusan cookie sesi
+    │       │   ├── login/route.ts   # Password verification, Redis rate limit, cookie issuance
+    │       │   └── logout/route.ts  # Session cookie clearing
     │       ├── links/
-    │       │   ├── route.ts         # GET daftar link & POST pembuatan link baru
-    │       │   └── [id]/route.ts    # PATCH pembaruan/pin & DELETE penghapusan link
+    │       │   ├── route.ts         # GET all links & POST create link
+    │       │   └── [id]/route.ts    # PATCH update/pin & DELETE link
     │       ├── ping/
-    │       │   └── route.ts         # POST pengecekan status HTTP satuan maupun massal
+    │       │   └── route.ts         # POST single or bulk HTTP uptime checks
     │       └── backup/
-    │           └── route.ts         # GET ekspor JSON & POST impor/pemulihan JSON
+    │           └── route.ts         # GET JSON export & POST JSON import/restore
     ├── components/
-    │   ├── BackupModal.tsx          # Dialog ekspor dan impor JSON (Merge / Replace)
-    │   ├── CommandPalette.tsx       # Pencarian instan Ctrl+K / Cmd+K dengan navigasi keyboard
-    │   ├── DashboardClient.tsx      # Antarmuka utama direktori link, filter, sorting, & aksi cepat
-    │   ├── Icons.tsx                # Kumpulan ikon SVG geometris 1.5px bebas pustaka eksternal
-    │   ├── LinkFormModal.tsx        # Dialog pembuatan dan penyuntingan bookmark link
-    │   └── ToastRegion.tsx          # Notifikasi toast halus yang ramah pembaca layar
+    │   ├── BackupModal.tsx          # JSON export and import dialog (Merge / Replace All)
+    │   ├── CommandPalette.tsx       # Ctrl+K / Cmd+K quick search with keyboard navigation
+    │   ├── DashboardClient.tsx      # Main link directory, filters, sorting, and quick actions
+    │   ├── Icons.tsx                # 1.5px geometric inline SVG icons
+    │   ├── LinkFormModal.tsx        # Create and edit link modal dialog
+    │   └── ToastRegion.tsx          # Accessible toast notification stack
     └── lib/
-        ├── auth.ts                  # HMAC-SHA256 Web Crypto session & verifikasi password konstan
-        ├── ping.ts                  # Mesin probe HTTP dengan batas konkurensi & pembatalan stream
-        ├── ratelimit.ts             # Pembatas laju percobaan login berbasis Upstash Redis
-        ├── redis.ts                 # Operasi CRUD atomik & abstraksi key Upstash Redis
-        ├── types.ts                 # Definisi tipe data TypeScript terpusat
-        └── validation.ts            # Validasi input API, normalisasi slug/tag, & pelindung SSRF
+        ├── auth.ts                  # Web Crypto HMAC-SHA256 sessions and constant-time password check
+        ├── ping.ts                  # Concurrent HTTP probe engine with stream cancellation
+        ├── ratelimit.ts             # Upstash Redis login rate limiter
+        ├── redis.ts                 # Atomic CRUD operations and Upstash Redis key helpers
+        ├── types.ts                 # Shared TypeScript interfaces and category definitions
+        └── validation.ts            # Input validation, slug/tag/category normalization, SSRF guard
 ```
 
 ---
 
-## 7. Daftar Environment Variables
+## 7. Environment Variables
 
-Salin `.env.example` menjadi `.env.local` untuk pengembangan lokal, atau tambahkan variabel berikut pada pengaturan proyek Vercel:
+Copy `.env.example` to `.env.local` for local development, or configure these variables in your Vercel project settings:
 
-| Nama Variabel | Wajib | Contoh Nilai | Penjelasan |
+| Variable | Required | Example Value | Description |
 | :--- | :---: | :--- | :--- |
-| `UPSTASH_REDIS_REST_URL` | Ya | `https://us1-merry-cat-12345.upstash.io` | Endpoint HTTPS REST dari database Upstash Redis. |
-| `UPSTASH_REDIS_REST_TOKEN` | Ya | `AX05ASQg...` | Token autentikasi REST standar (bukan read-only) dari Upstash Redis. |
-| `ADMIN_PASSWORD` | Ya | `KunciRahasiaAdmin2026!` | Password tunggal pemilik untuk masuk ke dashboard LinkedMe. |
-| `AUTH_SECRET` | Ya | `9f4a8c1d7e2b6a0c5d8e3f1a4b7c9d2e6f0a1b3c5d7e9f1a` | Kunci rahasia minimal 16 karakter (disarankan >= 32 karakter acak) untuk menandatangani cookie sesi HMAC-SHA256. |
-| `NEXT_PUBLIC_APP_URL` | Disarankan | `https://links.domainkamu.dev` | URL dasar kanonik aplikasi yang dipakai saat menyalin shortlink `/go/[slug]`. Pada lokal gunakan `http://localhost:3000`. |
+| `UPSTASH_REDIS_REST_URL` | Yes | `https://us1-merry-cat-12345.upstash.io` | Upstash Redis HTTPS REST endpoint. |
+| `UPSTASH_REDIS_REST_TOKEN` | Yes | `AX05ASQg...` | Standard read-write Upstash Redis REST token. |
+| `ADMIN_PASSWORD` | Yes | `StrongAdminPassword2026!` | Single-owner password used to sign in to the LinkedMe dashboard. |
+| `AUTH_SECRET` | Yes | `9f4a8c1d7e2b6a0c5d8e3f1a4b7c9d2e6f0a1b3c5d7e9f1a` | Secret key (minimum 16 characters, recommended >= 32 random hex chars) for HMAC-SHA256 session signing. |
+| `NEXT_PUBLIC_APP_URL` | Recommended | `https://links.yourdomain.dev` | Canonical base URL used when copying `/go/[slug]` shortlinks. Use `http://localhost:3000` locally. |
 
-Untuk menghasilkan nilai `AUTH_SECRET` acak yang kuat melalui terminal Node.js:
+Generate a strong random `AUTH_SECRET` using Node.js:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
@@ -235,64 +235,64 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 ---
 
-## 8. Panduan Instalasi Lokal Langkah demi Langkah
+## 8. Local Setup Guide
 
-1. **Kloning repositori dan masuk ke direktori proyek**:
+1. **Clone the repository and enter the project directory**:
 
    ```bash
    git clone https://github.com/reykadiva/LinkedMe.git
    cd LinkedMe
    ```
 
-2. **Instal seluruh dependensi menggunakan npm**:
+2. **Install dependencies**:
 
    ```bash
    npm install
    ```
 
-3. **Siapkan file environment lokal**:
+3. **Create your local environment file**:
 
    ```bash
    cp .env.example .env.local
    ```
 
-   Di PowerShell Windows:
+   On Windows PowerShell:
 
    ```powershell
    Copy-Item .env.example .env.local
    ```
 
-4. **Isi variabel di `.env.local`**:
-   Masukkan `UPSTASH_REDIS_REST_URL` dan `UPSTASH_REDIS_REST_TOKEN` dari konsol Upstash, tentukan `ADMIN_PASSWORD` pilihan kamu, isi `AUTH_SECRET` dengan string heksadesimal acak minimal 32 karakter, dan biarkan `NEXT_PUBLIC_APP_URL="http://localhost:3000"`.
+4. **Populate `.env.local`**:
+   Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from your Upstash Console, choose a strong `ADMIN_PASSWORD`, generate an `AUTH_SECRET`, and keep `NEXT_PUBLIC_APP_URL="http://localhost:3000"`.
 
-5. **Jalankan verifikasi tipe dan self-check**:
+5. **Run type checks and self-check tests**:
 
    ```bash
    npm run typecheck
    npm test
    ```
 
-6. **Jalankan server pengembangan**:
+6. **Start the development server**:
 
    ```bash
    npm run dev
    ```
 
-   Buka `http://localhost:3000` di browser. Kamu akan diarahkan ke `/login`, lalu dapat masuk menggunakan `ADMIN_PASSWORD`.
+   Open `http://localhost:3000` in your browser. You will be redirected to `/login` where you can sign in with `ADMIN_PASSWORD`.
 
 ---
 
-## 9. Panduan Menghubungkan Upstash Redis lewat Vercel Storage
+## 9. Connecting Upstash Redis via Vercel Storage
 
-Vercel menyediakan integrasi langsung dengan Upstash sehingga kredensial Redis dapat disuntikkan otomatis ke environment proyek:
+Vercel integrates natively with Upstash so Redis credentials can be injected directly into your deployment environments:
 
-1. Buka dashboard [Vercel](https://vercel.com/dashboard) dan pilih proyek **LinkedMe** (atau buat proyek baru terlebih dahulu).
-2. Buka tab **Storage** di navigasi atas proyek, lalu klik tombol **Create Database** (atau **Browse Marketplace**).
-3. Pilih penyedia **Upstash** dan pilih produk **Upstash for Redis (Serverless Redis)**.
-4. Pilih region terdekat dengan lokasi mayoritas akses kamu (misalnya `ap-southeast-1` Singapura untuk pengguna di Indonesia) agar latensi baca/tulis minimal, lalu selesaikan pembuatan database.
-5. Klik **Connect Project**, pilih proyek **LinkedMe**, centang environment **Production**, **Preview**, dan **Development**, lalu simpan.
-6. Periksa tab **Settings > Environment Variables** pada proyek Vercel. Pastikan variabel `UPSTASH_REDIS_REST_URL` dan `UPSTASH_REDIS_REST_TOKEN` sudah terpasang otomatis. Jika integrasi Marketplace membuat nama berawalan kustom (misalnya `KV_REST_API_URL` dan `KV_REST_API_TOKEN`), salin nilainya ke variabel `UPSTASH_REDIS_REST_URL` dan `UPSTASH_REDIS_REST_TOKEN`.
-7. Untuk menarik variabel tersebut ke lingkungan lokal secara cepat menggunakan Vercel CLI:
+1. Open the [Vercel Dashboard](https://vercel.com/dashboard) and select your **LinkedMe** project (or create one first).
+2. Navigate to the **Storage** tab and click **Create Database** (or **Browse Marketplace**).
+3. Select **Upstash** and choose **Upstash for Redis (Serverless Redis)**.
+4. Pick a region close to your primary location (for example `ap-southeast-1` Singapore for Southeast Asia) to keep read/write latency low, then create the database.
+5. Click **Connect Project**, choose **LinkedMe**, select **Production**, **Preview**, and **Development**, and save.
+6. Check **Settings > Environment Variables** in Vercel to verify `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are present. If the marketplace integration created custom-prefixed names (such as `KV_REST_API_URL` / `KV_REST_API_TOKEN`), copy their values into `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+7. Pull the variables into your local environment at any time with the Vercel CLI:
 
    ```bash
    npx vercel env pull .env.local
@@ -300,29 +300,29 @@ Vercel menyediakan integrasi langsung dengan Upstash sehingga kredensial Redis d
 
 ---
 
-## 10. Panduan Deploy ke Vercel
+## 10. Deploying to Vercel
 
-1. Pastikan seluruh kode sudah berada di branch `main` pada repositori GitHub `https://github.com/reykadiva/LinkedMe`.
-2. Masuk ke dashboard Vercel, klik **Add New... > Project**, lalu impor repositori `reykadiva/LinkedMe`.
-3. Biarkan pengaturan build default Next.js:
+1. Ensure your latest changes are pushed to the `main` branch of `https://github.com/reykadiva/LinkedMe`.
+2. In the Vercel Dashboard, click **Add New... > Project** and import `reykadiva/LinkedMe`.
+3. Keep the default Next.js build settings:
    - **Framework Preset**: `Next.js`
-   - **Build Command**: `next build` (atau `npm run build`)
-   - **Output Directory**: `.next` (otomatis)
-4. Pada bagian **Environment Variables**, tambahkan kelima variabel berikut untuk **Production**, **Preview**, dan **Development**:
+   - **Build Command**: `next build` (or `npm run build`)
+   - **Output Directory**: `.next`
+4. Add all five environment variables under **Environment Variables** for **Production**, **Preview**, and **Development**:
    - `UPSTASH_REDIS_REST_URL`
    - `UPSTASH_REDIS_REST_TOKEN`
    - `ADMIN_PASSWORD`
    - `AUTH_SECRET`
-   - `NEXT_PUBLIC_APP_URL` (isi dengan domain produksi Vercel atau custom domain kamu, misalnya `https://linkedme.vercel.app` tanpa garis miring penutup)
-5. Klik **Deploy** dan tunggu proses build selesai.
-6. Setelah deployment aktif, buka domain aplikasi, uji login ke dashboard, buat satu link percobaan dengan slug `cek`, lalu akses `https://<domain-kamu>/go/cek` untuk memverifikasi pengalihan `307` dan penambahan penghitung klik di Redis.
+   - `NEXT_PUBLIC_APP_URL` (set to your production domain without a trailing slash, e.g. `https://linkedme.vercel.app`)
+5. Click **Deploy** and wait for the build to finish.
+6. Once live, sign in at your domain, create a test link with slug `check`, and visit `https://<your-domain>/go/check` to confirm the `307` redirect and Redis click counter increment.
 
 ---
 
-## 11. Roadmap Pengembangan
+## 11. Roadmap
 
-- **Riwayat uptime berkala berbasis Vercel Cron**: Menambahkan jadwal pengecekan otomatis harian/jam-an untuk menyimpan ringkasan perubahan status layanan tanpa perlu memicu tombol ping manual.
-- **Shortlink berbatas waktu dan proteksi PIN opsional**: Opsi tanggal kedaluwarsa (`expiresAt`) atau kode akses singkat untuk tautan staging sementara yang dibagikan ke klien eksternal.
-- **Ekstensi browser pendamping (Bookmarklet / WebExtension)**: Menyimpan tab aktif langsung ke endpoint `/api/links` dalam satu klik dari toolbar browser.
-- **Pengelompokan ruang kerja (Workspace Views)**: Menyimpan kombinasi filter kategori dan tag sebagai tampilan tersimpan di bagian atas direktori untuk proyek berskala besar.
-- **Analitik klik ringan bebas pelacak**: Pencatatan agregat harian jumlah kunjungan per shortlink di Redis menggunakan struktur hash ringan tanpa menyimpan data pribadi pengunjung.
+- **Scheduled uptime history via Vercel Cron**: Periodic automated checks that record uptime state transitions without manual triggers.
+- **Expiring shortlinks & optional PIN protection**: Optional expiration timestamps (`expiresAt`) or quick access codes for temporary staging links shared externally.
+- **Browser companion extension / bookmarklet**: Save the active browser tab directly to `/api/links` in one click.
+- **Saved workspace views**: Persist combinations of category and tag filters as quick-switch tabs for larger link collections.
+- **Privacy-preserving daily click aggregates**: Lightweight daily visit counters per shortlink in Redis hashes without storing visitor PII.

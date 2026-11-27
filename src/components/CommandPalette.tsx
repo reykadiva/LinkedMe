@@ -96,7 +96,7 @@ export function CommandPalette({
         {
           kind: "command" as const,
           id: "cmd-new-link",
-          label: "Tambah Link Baru",
+          label: "Add New Link",
           hint: "Alt+N",
           action: () => {
             onClose();
@@ -106,8 +106,8 @@ export function CommandPalette({
         {
           kind: "command" as const,
           id: "cmd-ping-all",
-          label: "Cek Uptime Semua URL Sekarang",
-          hint: "Ping Massal",
+          label: "Check Uptime for All URLs",
+          hint: "Bulk Ping",
           action: () => {
             onClose();
             onBulkPing();
@@ -174,14 +174,14 @@ export function CommandPalette({
       onClick={(e) => {
         if (e.target === dialogRef.current) onClose();
       }}
-      aria-label="Command Palette pencarian cepat link"
+      aria-label="Command Palette quick link search"
       className="mx-auto mt-[8dvh] w-[calc(100%-1.5rem)] max-w-2xl rounded-lg border border-[#636370] bg-[#111115] text-[#F4F4F6] shadow-2xl"
     >
       <div onKeyDown={handleKeyDown} className="flex flex-col max-h-[80dvh]">
         <div className="flex items-center gap-3 border-b border-[#2A2A32] px-4 py-2.5">
           <SearchIcon className="w-4 h-4 text-[#9494A1] shrink-0" />
           <label htmlFor="command-palette-input" className="sr-only">
-            Cari link berdasarkan judul, URL, slug, kategori, atau tag
+            Search links by title, URL, slug, category, or tag
           </label>
           <input
             ref={inputRef}
@@ -194,13 +194,13 @@ export function CommandPalette({
             autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari judul, URL, /go/slug, kategori, atau #tag..."
+            placeholder="Search title, URL, /go/slug, category, or #tag..."
             className="w-full min-h-11 bg-transparent text-sm text-[#F4F4F6] placeholder:text-[#9494A1] focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup Command Palette"
+            aria-label="Close Command Palette"
             className="inline-flex items-center justify-center min-w-11 min-h-11 -mr-2 rounded-md text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#18181E]"
           >
             <CloseIcon className="w-4 h-4" />
@@ -211,12 +211,12 @@ export function CommandPalette({
           ref={listRef}
           id="command-palette-listbox"
           role="listbox"
-          aria-label="Hasil pencarian link dan perintah"
+          aria-label="Search results and commands"
           className="overflow-y-auto p-2 space-y-1"
         >
           {entries.length === 0 ? (
             <div className="py-10 px-4 text-center text-sm text-[#9494A1]">
-              Tidak ditemukan link untuk kata kunci &ldquo;{query}&rdquo;.
+              No links matched &ldquo;{query}&rdquo;.
             </div>
           ) : (
             entries.map((entry, idx) => {
@@ -304,10 +304,10 @@ export function CommandPalette({
                       onClick={() =>
                         onCopyText(
                           shortUrl,
-                          `Shortlink /go/${item.slug} disalin`
+                          `Copied shortlink /go/${item.slug}`
                         )
                       }
-                      aria-label={`Salin shortlink untuk ${item.title}`}
+                      aria-label={`Copy shortlink for ${item.title}`}
                       className="inline-flex items-center gap-1 min-h-11 rounded border border-[#636370] bg-[#111115] px-2.5 text-xs font-mono text-[#F4F4F6] hover:bg-[#2A2A32]"
                     >
                       <CopyIcon className="w-3.5 h-3.5" />
@@ -316,9 +316,9 @@ export function CommandPalette({
                     <button
                       type="button"
                       onClick={() =>
-                        onCopyText(item.url, `URL asli ${item.title} disalin`)
+                        onCopyText(item.url, `Copied URL for "${item.title}"`)
                       }
-                      aria-label={`Salin URL asli ${item.title}`}
+                      aria-label={`Copy original URL for ${item.title}`}
                       className="inline-flex items-center gap-1 min-h-11 rounded border border-[#636370] bg-[#111115] px-2.5 text-xs text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#2A2A32]"
                     >
                       <CopyIcon className="w-3.5 h-3.5" />
@@ -329,7 +329,7 @@ export function CommandPalette({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => onClose()}
-                      aria-label={`Buka ${item.title} di tab baru`}
+                      aria-label={`Open ${item.title} in a new tab`}
                       className="inline-flex items-center justify-center min-w-11 min-h-11 rounded border border-[#636370] bg-[#111115] text-[#F4F4F6] hover:bg-[#2A2A32]"
                     >
                       <ExternalIcon className="w-3.5 h-3.5" />
@@ -342,8 +342,10 @@ export function CommandPalette({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#2A2A32] px-4 py-2 text-xs text-[#9494A1]">
-          <span>Navigasi: Panah Atas/Bawah · Enter untuk membuka · Esc tutup</span>
-          <span className="font-mono">{entries.length} item</span>
+          <span>Navigate: Up/Down arrows · Enter to open · Esc to close</span>
+          <span className="font-mono">
+            {entries.length} {entries.length === 1 ? "item" : "items"}
+          </span>
         </div>
       </div>
     </dialog>

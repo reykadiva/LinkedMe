@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
       const single = await getLinkById(requestedIds[0]);
       if (!single) {
         return NextResponse.json(
-          { error: "Link yang ingin dicek tidak ditemukan." },
+          { error: "Target link not found." },
           { status: 404 }
         );
       }
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     return NextResponse.json(
-      { error: "Gagal menjalankan pengecekan status URL." },
+      { error: "Failed to run URL status checks." },
       { status: 500 }
     );
   }

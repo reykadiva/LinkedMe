@@ -45,7 +45,7 @@ export function BackupModal({
       const content = await file.text();
       setJsonText(content);
     } catch {
-      setError("Gagal membaca isi file JSON.");
+      setError("Failed to read the selected JSON file.");
     }
   }
 
@@ -58,7 +58,7 @@ export function BackupModal({
     try {
       parsed = JSON.parse(jsonText);
     } catch {
-      setError("Format JSON tidak valid. Pastikan struktur kurung dan tanda kutip benar.");
+      setError("Invalid JSON syntax. Check brackets and quotes and try again.");
       setLoading(false);
       return;
     }
@@ -72,7 +72,9 @@ export function BackupModal({
         : null;
 
     if (!linksPayload) {
-      setError("JSON harus berupa array link atau objek backup LinkedMe yang memiliki properti 'links'.");
+      setError(
+        "JSON must be an array of links or a LinkedMe backup object with a 'links' property."
+      );
       setLoading(false);
       return;
     }
@@ -92,24 +94,24 @@ export function BackupModal({
       };
 
       if (!response.ok) {
-        setError(data.error || "Gagal memproses impor JSON.");
+        setError(data.error || "Failed to import JSON backup.");
         setLoading(false);
         return;
       }
 
       const invalidNote =
         data.invalidCount && data.invalidCount > 0
-          ? ` (${data.invalidCount} entri dilewati)`
+          ? ` (${data.invalidCount} skipped)`
           : "";
 
       setJsonText("");
       setFileName(null);
       onImported(
-        `Berhasil memulihkan ${data.imported ?? 0} link${invalidNote}. Total aktif: ${data.total ?? 0}.`
+        `Restored ${data.imported ?? 0} link${data.imported === 1 ? "" : "s"}${invalidNote}. Total active: ${data.total ?? 0}.`
       );
       onClose();
     } catch {
-      setError("Gagal terhubung ke server saat mengimpor backup.");
+      setError("Unable to reach the server while importing the backup.");
       setLoading(false);
     }
   }
@@ -131,16 +133,16 @@ export function BackupModal({
               id="backup-modal-title"
               className="text-lg font-semibold text-[#F4F4F6]"
             >
-              Backup & Restore JSON
+              Backup &amp; Restore JSON
             </h2>
             <p className="text-xs text-[#9494A1] mt-0.5">
-              Ekspor seluruh link ke file lokal atau pulihkan koleksi dari cadangan JSON.
+              Export all links locally or restore your collection from a JSON backup.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup dialog backup"
+            aria-label="Close backup dialog"
             className="inline-flex items-center justify-center min-w-11 min-h-11 -mr-2 rounded-md text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#18181E]"
           >
             <CloseIcon className="w-4 h-4" />
@@ -150,10 +152,11 @@ export function BackupModal({
         <section className="rounded-md border border-[#2A2A32] bg-[#18181E] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-medium text-[#F4F4F6]">
-              Ekspor Data Aktif ({totalLinks} link)
+              Export Active Data ({totalLinks}{" "}
+              {totalLinks === 1 ? "link" : "links"})
             </h3>
             <p className="text-xs text-[#BDBDC7] mt-0.5">
-              Unduh snapshot lengkap mencakup metadata klik dan riwayat cek status.
+              Download a full snapshot including click stats and uptime check history.
             </p>
           </div>
           <a
@@ -162,13 +165,13 @@ export function BackupModal({
             className="inline-flex items-center justify-center gap-2 min-h-11 shrink-0 rounded-md border border-[#636370] bg-[#111115] px-4 py-2 text-sm font-medium text-[#F4F4F6] hover:bg-[#2A2A32]"
           >
             <DownloadIcon className="w-4 h-4" />
-            <span>Unduh JSON</span>
+            <span>Download JSON</span>
           </a>
         </section>
 
         <section className="space-y-4">
           <h3 className="text-sm font-medium text-[#F4F4F6]">
-            Impor dari File atau Teks JSON
+            Import from JSON File or Text
           </h3>
 
           <div>
@@ -176,7 +179,7 @@ export function BackupModal({
               htmlFor="backup-file-input"
               className="block text-xs font-medium text-[#BDBDC7] mb-1.5"
             >
-              Pilih file .json
+              Choose a .json file
             </label>
             <input
               id="backup-file-input"
@@ -187,7 +190,7 @@ export function BackupModal({
             />
             {fileName && (
               <p className="mt-1 font-mono text-xs text-[#9494A1]">
-                File dipilih: {fileName}
+                Selected file: {fileName}
               </p>
             )}
           </div>
@@ -197,7 +200,7 @@ export function BackupModal({
               htmlFor="backup-json-textarea"
               className="block text-xs font-medium text-[#BDBDC7] mb-1.5"
             >
-              Atau tempel isi JSON secara langsung
+              Or paste raw JSON directly
             </label>
             <textarea
               id="backup-json-textarea"
@@ -211,7 +214,7 @@ export function BackupModal({
 
           <fieldset className="space-y-2">
             <legend className="text-xs font-medium text-[#BDBDC7] mb-1">
-              Mode Pemulihan
+              Restore Mode
             </legend>
             <label className="flex items-start gap-3 min-h-11 rounded-md border border-[#2A2A32] bg-[#18181E] px-3.5 py-2.5">
               <input
@@ -223,9 +226,9 @@ export function BackupModal({
                 className="mt-1 w-4 h-4 accent-[#F4F4F6]"
               />
               <span className="text-xs leading-relaxed text-[#F4F4F6]">
-                <strong className="block font-medium">Gabungkan (Merge)</strong>
+                <strong className="block font-medium">Merge</strong>
                 <span className="text-[#BDBDC7]">
-                  Menambahkan link baru dan memperbarui entri dengan slug yang sama tanpa menghapus link lain.
+                  Adds new links and updates matching slugs without deleting existing records.
                 </span>
               </span>
             </label>
@@ -240,9 +243,9 @@ export function BackupModal({
                 className="mt-1 w-4 h-4 accent-[#F4F4F6]"
               />
               <span className="text-xs leading-relaxed text-[#F4F4F6]">
-                <strong className="block font-medium">Ganti Semua (Replace)</strong>
+                <strong className="block font-medium">Replace All</strong>
                 <span className="text-[#BDBDC7]">
-                  Menghapus seluruh data link lama di Redis dan menggantinya penuh dengan isi file backup ini.
+                  Clears all existing links in Redis and replaces them with this backup.
                 </span>
               </span>
             </label>
@@ -263,7 +266,7 @@ export function BackupModal({
               onClick={onClose}
               className="min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-4 py-2 text-sm font-medium text-[#F4F4F6] hover:bg-[#2A2A32]"
             >
-              Tutup
+              Close
             </button>
             <button
               type="button"
@@ -272,7 +275,7 @@ export function BackupModal({
               className="inline-flex items-center justify-center gap-2 min-h-11 rounded-md bg-[#F4F4F6] px-5 py-2 text-sm font-semibold text-[#09090B] hover:bg-white disabled:bg-[#2A2A32] disabled:text-[#9494A1]"
             >
               <UploadIcon className="w-4 h-4" />
-              <span>{loading ? "Mengimpor..." : "Jalankan Impor"}</span>
+              <span>{loading ? "Importing..." : "Run Import"}</span>
             </button>
           </div>
         </section>

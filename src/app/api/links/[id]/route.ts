@@ -20,7 +20,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   const { id } = await context.params;
   if (!id) {
-    return NextResponse.json({ error: "ID link tidak valid." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid link ID." }, { status: 400 });
   }
 
   let body: unknown;
@@ -28,14 +28,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "Payload JSON tidak valid." },
+      { error: "Invalid JSON payload." },
       { status: 400 }
     );
   }
 
   if (!body || typeof body !== "object") {
     return NextResponse.json(
-      { error: "Data pembaruan tidak valid." },
+      { error: "Invalid update payload." },
       { status: 400 }
     );
   }
@@ -52,10 +52,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     const existing = await getLinkById(id);
     if (!existing) {
-      return NextResponse.json(
-        { error: "Data link tidak ditemukan." },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Link not found." }, { status: 404 });
     }
 
     const mergedCandidate = {
@@ -81,7 +78,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     return NextResponse.json(
-      { error: "Gagal memperbarui data link." },
+      { error: "Failed to update link." },
       { status: 500 }
     );
   }
@@ -93,7 +90,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
   const { id } = await context.params;
   if (!id) {
-    return NextResponse.json({ error: "ID link tidak valid." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid link ID." }, { status: 400 });
   }
 
   try {
@@ -104,7 +101,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     return NextResponse.json(
-      { error: "Gagal menghapus data link." },
+      { error: "Failed to delete link." },
       { status: 500 }
     );
   }

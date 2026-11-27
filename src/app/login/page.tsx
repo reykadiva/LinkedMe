@@ -30,7 +30,7 @@ export default function LoginPage() {
       };
 
       if (!response.ok) {
-        setError(data.error || "Autentikasi gagal. Periksa kembali password admin.");
+        setError(data.error || "Authentication failed. Check your admin password.");
         setLoading(false);
         return;
       }
@@ -38,7 +38,7 @@ export default function LoginPage() {
       router.replace("/");
       router.refresh();
     } catch {
-      setError("Tidak dapat menghubungi server autentikasi. Periksa koneksi jaringan.");
+      setError("Unable to reach the authentication server. Check your network connection.");
       setLoading(false);
     }
   }
@@ -52,7 +52,7 @@ export default function LoginPage() {
             LinkedMe
           </span>
         </div>
-        <span className="font-mono text-xs text-[#9494A1]">akses privat</span>
+        <span className="font-mono text-xs text-[#9494A1]">private access</span>
       </header>
 
       <main
@@ -66,12 +66,12 @@ export default function LoginPage() {
               <LockIcon className="w-4 h-4" />
             </span>
             <h1 className="text-xl font-semibold tracking-tight text-[#F4F4F6]">
-              Masuk ke Direktori LinkedMe
+              Sign in to LinkedMe
             </h1>
           </div>
 
           <p className="text-sm text-[#BDBDC7] leading-relaxed mb-6">
-            Masukkan password admin pemilik untuk mengakses pengelola bookmark proyek, shortlink pribadi, dan pengecekan status URL.
+            Enter your admin password to access your project bookmarks, personal shortlinks, and URL uptime monitor.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -81,14 +81,14 @@ export default function LoginPage() {
                   htmlFor="admin-password"
                   className="text-sm font-medium text-[#F4F4F6]"
                 >
-                  Password Admin
+                  Admin Password
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   className="min-h-11 px-2 -my-2 text-xs font-mono text-[#BDBDC7] hover:text-[#F4F4F6] rounded"
                 >
-                  {showPassword ? "Sembunyikan" : "Tampilkan"}
+                  {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
               <input
@@ -102,7 +102,7 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={error ? "true" : "false"}
                 aria-describedby={error ? "login-error" : undefined}
-                placeholder="Masukkan ADMIN_PASSWORD..."
+                placeholder="Enter ADMIN_PASSWORD..."
                 className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3.5 py-2.5 text-sm text-[#F4F4F6] placeholder:text-[#9494A1] hover:border-[#9494A1]"
               />
             </div>
@@ -122,7 +122,7 @@ export default function LoginPage() {
               disabled={loading || !password.trim()}
               className="w-full min-h-11 rounded-md bg-[#F4F4F6] px-4 py-2.5 text-sm font-semibold text-[#09090B] hover:bg-white active:bg-[#D4D4DC] disabled:bg-[#2A2A32] disabled:text-[#9494A1] transition-colors"
             >
-              {loading ? "Memverifikasi sesi..." : "Buka Dashboard"}
+              {loading ? "Verifying session..." : "Open Dashboard"}
             </button>
           </form>
         </section>

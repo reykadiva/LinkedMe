@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     return NextResponse.json(
-      { error: "Gagal mengekspor backup JSON." },
+      { error: "Failed to export JSON backup." },
       { status: 500 }
     );
   }
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "File JSON tidak valid atau rusak." },
+      { error: "Invalid or malformed JSON file." },
       { status: 400 }
     );
   }
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Struktur backup tidak dikenali. Gunakan array link atau objek dengan properti 'links'.",
+          "Unrecognized backup structure. Provide an array of links or an object with a 'links' property.",
       },
       { status: 400 }
     );
@@ -85,14 +85,14 @@ export async function POST(request: NextRequest) {
 
   if (rawList.length > 1000) {
     return NextResponse.json(
-      { error: "Maksimal 1000 link dalam sekali proses impor." },
+      { error: "Maximum 1000 links per import operation." },
       { status: 400 }
     );
   }
 
   if (rawList.length === 0) {
     return NextResponse.json(
-      { error: "File backup tidak berisi data link." },
+      { error: "Backup file contains no links." },
       { status: 400 }
     );
   }
@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Tidak ada entri link valid yang dapat diimpor. Periksa judul, URL, dan slug pada file JSON.",
+          "No valid link entries found to import. Check titles, URLs, and slugs in your JSON.",
       },
       { status: 400 }
     );
@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     return NextResponse.json(
-      { error: "Gagal mengimpor data ke Upstash Redis." },
+      { error: "Failed to import data into Upstash Redis." },
       { status: 500 }
     );
   }

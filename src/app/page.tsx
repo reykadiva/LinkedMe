@@ -28,7 +28,7 @@ export default async function HomePage() {
     if (err instanceof AppStorageError) {
       initialError = err.message;
     } else {
-      initialError = "Gagal membaca daftar link dari Upstash Redis.";
+      initialError = "Failed to load links from Upstash Redis.";
     }
   }
 

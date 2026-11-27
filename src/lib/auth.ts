@@ -44,14 +44,14 @@ export function getAuthEnv():
   if (!adminPassword || adminPassword.trim().length === 0) {
     return {
       ok: false,
-      error: "Environment variable ADMIN_PASSWORD belum dikonfigurasi.",
+      error: "ADMIN_PASSWORD environment variable is not configured.",
     };
   }
   if (!authSecret || authSecret.trim().length < 16) {
     return {
       ok: false,
       error:
-        "Environment variable AUTH_SECRET wajib diatur minimal 16 karakter.",
+        "AUTH_SECRET environment variable must be at least 16 characters.",
     };
   }
   return { ok: true, adminPassword, authSecret };
@@ -121,7 +121,7 @@ export async function requireApiAuth(
   const authenticated = await isRequestAuthenticated(request);
   if (!authenticated) {
     return NextResponse.json(
-      { error: "Akses ditolak. Sesi admin tidak ditemukan atau sudah kedaluwarsa." },
+      { error: "Unauthorized. Admin session is missing or expired." },
       { status: 401 }
     );
   }

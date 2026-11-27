@@ -36,20 +36,20 @@ interface DashboardClientProps {
 }
 
 function formatRelativeTimestamp(iso: string | null): string {
-  if (!iso) return "Belum diakses";
+  if (!iso) return "Never accessed";
   const parsed = Date.parse(iso);
-  if (Number.isNaN(parsed)) return "Belum diakses";
+  if (Number.isNaN(parsed)) return "Never accessed";
 
   const diffSec = Math.max(0, Math.floor((Date.now() - parsed) / 1000));
-  if (diffSec < 60) return "Baru saja";
+  if (diffSec < 60) return "Just now";
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} mnt lalu`;
+  if (diffMin < 60) return `${diffMin}m ago`;
   const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} jam lalu`;
+  if (diffHour < 24) return `${diffHour}h ago`;
   const diffDay = Math.floor(diffHour / 24);
-  if (diffDay < 30) return `${diffDay} hari lalu`;
+  if (diffDay < 30) return `${diffDay}d ago`;
 
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat("en-US", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -60,7 +60,7 @@ function StatusBadge({ check }: { check: LinkStatusCheck | null }) {
   if (!check || check.state === "unchecked") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded border border-[#2A2A32] bg-[#18181E] px-2 py-0.5 font-mono text-[11px] text-[#9494A1]">
-        <span>Belum dicek</span>
+        <span>Unchecked</span>
       </span>
     );
   }
@@ -68,10 +68,13 @@ function StatusBadge({ check }: { check: LinkStatusCheck | null }) {
   if (check.state === "online") {
     return (
       <span
-        title={`Dicek: ${new Date(check.checkedAt).toLocaleString("id-ID")}`}
+        title={`Checked: ${new Date(check.checkedAt).toLocaleString("en-US")}`}
         className="inline-flex items-center gap-1.5 rounded border border-[#22C55E] bg-[#0B2416] px-2 py-0.5 font-mono text-[11px] text-[#86EFAC]"
       >
-        <span className="w-1.5 h-1.5 rounded-full bg-[#86EFAC]" aria-hidden="true" />
+        <span
+          className="w-1.5 h-1.5 rounded-full bg-[#86EFAC]"
+          aria-hidden="true"
+        />
         <span>
           Online
           {check.statusCode ? ` · ${check.statusCode}` : ""}
@@ -84,10 +87,13 @@ function StatusBadge({ check }: { check: LinkStatusCheck | null }) {
   if (check.state === "slow") {
     return (
       <span
-        title={`Dicek: ${new Date(check.checkedAt).toLocaleString("id-ID")}`}
+        title={`Checked: ${new Date(check.checkedAt).toLocaleString("en-US")}`}
         className="inline-flex items-center gap-1.5 rounded border border-[#EAB308] bg-[#261E07] px-2 py-0.5 font-mono text-[11px] text-[#FDE047]"
       >
-        <span className="w-1.5 h-1.5 rounded-sm bg-[#FDE047]" aria-hidden="true" />
+        <span
+          className="w-1.5 h-1.5 rounded-sm bg-[#FDE047]"
+          aria-hidden="true"
+        />
         <span>
           Slow
           {check.statusCode ? ` · ${check.statusCode}` : ""}
@@ -99,13 +105,20 @@ function StatusBadge({ check }: { check: LinkStatusCheck | null }) {
 
   return (
     <span
-      title={check.error || "URL tidak merespons normal"}
+      title={check.error || "URL did not return a healthy response"}
       className="inline-flex items-center gap-1.5 rounded border border-[#EF4444] bg-[#2A0E11] px-2 py-0.5 font-mono text-[11px] text-[#FCA5A5]"
     >
-      <span className="w-1.5 h-1.5 rotate-45 bg-[#FCA5A5]" aria-hidden="true" />
+      <span
+        className="w-1.5 h-1.5 rotate-45 bg-[#FCA5A5]"
+        aria-hidden="true"
+      />
       <span>
         Down
-        {check.statusCode ? ` · ${check.statusCode}` : check.error ? ` · ${check.error}` : ""}
+        {check.statusCode
+          ? ` · ${check.statusCode}`
+          : check.error
+            ? ` · ${check.error}`
+            : ""}
         {check.latencyMs !== null ? ` · ${check.latencyMs}ms` : ""}
       </span>
     </span>
@@ -124,7 +137,9 @@ export function DashboardClient({
   const [refreshing, setRefreshing] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<"ALL" | LinkCategory>("ALL");
+  const [selectedCategory, setSelectedCategory] = useState<"ALL" | LinkCategory>(
+    "ALL"
+  );
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"ALL" | PingState>("ALL");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -187,12 +202,12 @@ export function DashboardClient({
       }
 
       if (!response.ok || !data.links) {
-        setLoadError(data.error || "Gagal memuat ulang data dari Redis.");
+        setLoadError(data.error || "Failed to reload links from Redis.");
       } else {
         setLinks(data.links);
       }
     } catch {
-      setLoadError("Tidak dapat menghubungi server untuk memuat daftar link.");
+      setLoadError("Unable to reach the server to load links.");
     } finally {
       setRefreshing(false);
     }
@@ -210,7 +225,7 @@ export function DashboardClient({
         }
         pushToast(toastLabel, "neutral");
       } catch {
-        pushToast("Gagal menyalin teks ke clipboard browser.", "error");
+        pushToast("Failed to copy text to browser clipboard.", "error");
       }
     },
     [pushToast]
@@ -230,7 +245,7 @@ export function DashboardClient({
           error?: string;
         };
         if (!response.ok || !data.links?.[0]) {
-          pushToast(data.error || "Gagal mengecek status URL.", "error");
+          pushToast(data.error || "Failed to check URL status.", "error");
           return;
         }
         const updated = data.links[0];
@@ -252,7 +267,7 @@ export function DashboardClient({
           }`
         );
       } catch {
-        pushToast("Gagal menjalankan ping ke server.", "error");
+        pushToast("Failed to run ping check.", "error");
       } finally {
         setPingingIds((prev) => {
           const next = new Set(prev);
@@ -278,7 +293,7 @@ export function DashboardClient({
         error?: string;
       };
       if (!response.ok || !data.links) {
-        pushToast(data.error || "Gagal menjalankan cek status massal.", "error");
+        pushToast(data.error || "Failed to run bulk uptime check.", "error");
         return;
       }
 
@@ -296,10 +311,10 @@ export function DashboardClient({
       ).length;
 
       pushToast(
-        `Selesai mengecek ${data.links.length} URL: ${onlineCount} Online, ${slowCount} Slow, ${downCount} Down.`
+        `Checked ${data.links.length} URL${data.links.length === 1 ? "" : "s"}: ${onlineCount} Online, ${slowCount} Slow, ${downCount} Down.`
       );
     } catch {
-      pushToast("Koneksi terputus saat menjalankan cek massal.", "error");
+      pushToast("Connection interrupted during bulk uptime check.", "error");
     } finally {
       setBulkPinging(false);
     }
@@ -314,11 +329,14 @@ export function DashboardClient({
     );
 
     try {
-      const response = await fetch(`/api/links/${encodeURIComponent(item.id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pinned: nextPinned }),
-      });
+      const response = await fetch(
+        `/api/links/${encodeURIComponent(item.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pinned: nextPinned }),
+        }
+      );
       const data = (await response.json().catch(() => ({}))) as {
         link?: LinkItem;
         error?: string;
@@ -329,16 +347,14 @@ export function DashboardClient({
             entry.id === item.id ? { ...entry, pinned: item.pinned } : entry
           )
         );
-        pushToast(data.error || "Gagal mengubah status pin.", "error");
+        pushToast(data.error || "Failed to update pin status.", "error");
         return;
       }
       setLinks((prev) =>
         prev.map((entry) => (entry.id === data.link!.id ? data.link! : entry))
       );
       pushToast(
-        nextPinned
-          ? `"${item.title}" disematkan ke atas.`
-          : `Sematan "${item.title}" dilepas.`
+        nextPinned ? `Pinned "${item.title}".` : `Unpinned "${item.title}".`
       );
     } catch {
       setLinks((prev) =>
@@ -346,7 +362,7 @@ export function DashboardClient({
           entry.id === item.id ? { ...entry, pinned: item.pinned } : entry
         )
       );
-      pushToast("Gagal memperbarui pin di server.", "error");
+      pushToast("Failed to update pin on the server.", "error");
     }
   }
 
@@ -372,7 +388,7 @@ export function DashboardClient({
         const data = (await response.json().catch(() => ({}))) as {
           error?: string;
         };
-        pushToast(data.error || "Gagal menghapus link.", "error");
+        pushToast(data.error || "Failed to delete link.", "error");
         setDeleting(false);
         return;
       }
@@ -380,9 +396,9 @@ export function DashboardClient({
       setLinks((prev) => prev.filter((item) => item.id !== deleteTarget.id));
       setDeleteTarget(null);
       setDeleting(false);
-      pushToast(`Link "${removedTitle}" dihapus.`);
+      pushToast(`Deleted "${removedTitle}".`);
     } catch {
-      pushToast("Gagal menghubungi server saat menghapus link.", "error");
+      pushToast("Unable to reach the server while deleting the link.", "error");
       setDeleting(false);
     }
   }
@@ -486,7 +502,7 @@ export function DashboardClient({
 
       let cmp = 0;
       if (sortField === "title") {
-        cmp = a.title.localeCompare(b.title, "id");
+        cmp = a.title.localeCompare(b.title, "en");
       } else if (sortField === "clicks") {
         cmp = (a.clicks || 0) - (b.clicks || 0);
       } else if (sortField === "lastAccessedAt") {
@@ -554,8 +570,9 @@ export function DashboardClient({
             </div>
             <span className="hidden md:inline-block h-4 w-px bg-[#2A2A32]" />
             <p className="hidden md:block font-mono text-xs text-[#9494A1]">
-              {summaryCounts.total} link · {summaryCounts.pinned} pin ·{" "}
-              {summaryCounts.online} online
+              {summaryCounts.total}{" "}
+              {summaryCounts.total === 1 ? "link" : "links"} ·{" "}
+              {summaryCounts.pinned} pinned · {summaryCounts.online} online
               {summaryCounts.down > 0 ? ` · ${summaryCounts.down} down` : ""}
             </p>
           </div>
@@ -567,7 +584,7 @@ export function DashboardClient({
               className="inline-flex items-center gap-2.5 min-h-11 rounded-md border border-[#636370] bg-[#111115] px-3 text-sm text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#18181E]"
             >
               <SearchIcon className="w-4 h-4 text-[#9494A1]" />
-              <span className="hidden sm:inline">Cari cepat</span>
+              <span className="hidden sm:inline">Quick search</span>
               <kbd className="rounded border border-[#2A2A32] bg-[#09090B] px-1.5 py-0.5 font-mono text-[11px] text-[#9494A1]">
                 Ctrl+K
               </kbd>
@@ -581,7 +598,7 @@ export function DashboardClient({
             >
               <PulseIcon className="w-4 h-4" />
               <span className="hidden lg:inline">
-                {bulkPinging ? "Mengecek..." : "Cek Semua URL"}
+                {bulkPinging ? "Checking..." : "Check All URLs"}
               </span>
               <span className="lg:hidden font-mono text-xs">
                 {bulkPinging ? "Ping..." : "Ping"}
@@ -606,14 +623,14 @@ export function DashboardClient({
               className="inline-flex items-center gap-1.5 min-h-11 rounded-md bg-[#F4F4F6] px-3.5 text-sm font-semibold text-[#09090B] hover:bg-white active:bg-[#D4D4DC]"
             >
               <PlusIcon className="w-4 h-4" />
-              <span>Link Baru</span>
+              <span>New Link</span>
             </button>
 
             <button
               type="button"
               onClick={handleLogout}
-              aria-label="Keluar dari sesi admin"
-              title="Keluar"
+              aria-label="Sign out of admin session"
+              title="Sign out"
               className="inline-flex items-center justify-center min-w-11 min-h-11 rounded-md border border-[#636370] bg-[#111115] text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#18181E]"
             >
               <LogoutIcon className="w-4 h-4" />
@@ -623,7 +640,7 @@ export function DashboardClient({
       </header>
 
       <nav
-        aria-label="Filter kategori, status, tag, dan pengurutan"
+        aria-label="Category, status, tag filters, and sorting"
         className="border-b border-[#2A2A32] bg-[#111115]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-3.5">
@@ -638,7 +655,7 @@ export function DashboardClient({
                   : "bg-[#18181E] text-[#BDBDC7] border-[#636370] hover:text-[#F4F4F6]"
               }`}
             >
-              <span>Semua</span>
+              <span>All</span>
               <span className="font-mono opacity-80">{categoryCounts.ALL}</span>
             </button>
 
@@ -675,7 +692,7 @@ export function DashboardClient({
               }`}
             >
               <PinIcon filled={pinnedOnly} className="w-3.5 h-3.5" />
-              <span>Disematkan</span>
+              <span>Pinned</span>
             </button>
           </div>
 
@@ -685,7 +702,7 @@ export function DashboardClient({
                 htmlFor="directory-filter-input"
                 className="block text-xs font-medium text-[#BDBDC7] mb-1"
               >
-                Filter Kata Kunci
+                Keyword Filter
               </label>
               <div className="relative">
                 <SearchIcon className="w-4 h-4 text-[#9494A1] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -694,7 +711,7 @@ export function DashboardClient({
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter judul, domain, /go/slug, atau catatan..."
+                  placeholder="Filter by title, domain, /go/slug, or note..."
                   className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] pl-10 pr-3.5 py-2 text-sm text-[#F4F4F6] placeholder:text-[#9494A1]"
                 />
               </div>
@@ -705,7 +722,7 @@ export function DashboardClient({
                 htmlFor="status-filter-select"
                 className="block text-xs font-medium text-[#BDBDC7] mb-1"
               >
-                Status Uptime
+                Uptime Status
               </label>
               <select
                 id="status-filter-select"
@@ -715,11 +732,11 @@ export function DashboardClient({
                 }
                 className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 py-2 text-sm text-[#F4F4F6]"
               >
-                <option value="ALL">Semua Status</option>
+                <option value="ALL">All Statuses</option>
                 <option value="online">Online (&lt; 800ms)</option>
                 <option value="slow">Slow (&gt;= 800ms)</option>
-                <option value="down">Down / Gangguan</option>
-                <option value="unchecked">Belum Dicek</option>
+                <option value="down">Down / Error</option>
+                <option value="unchecked">Unchecked</option>
               </select>
             </div>
 
@@ -729,7 +746,7 @@ export function DashboardClient({
                   htmlFor="sort-field-select"
                   className="block text-xs font-medium text-[#BDBDC7] mb-1"
                 >
-                  Urutkan Berdasarkan
+                  Sort By
                 </label>
                 <select
                   id="sort-field-select"
@@ -737,25 +754,25 @@ export function DashboardClient({
                   onChange={(e) => setSortField(e.target.value as SortField)}
                   className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 py-2 text-sm text-[#F4F4F6]"
                 >
-                  <option value="updatedAt">Terakhir Diubah</option>
-                  <option value="createdAt">Tanggal Dibuat</option>
-                  <option value="clicks">Total Klik Shortlink</option>
-                  <option value="lastAccessedAt">Terakhir Diakses</option>
-                  <option value="title">Judul (Abjad)</option>
+                  <option value="updatedAt">Last Updated</option>
+                  <option value="createdAt">Created Date</option>
+                  <option value="clicks">Total Clicks</option>
+                  <option value="lastAccessedAt">Last Accessed</option>
+                  <option value="title">Title (A to Z)</option>
                 </select>
               </div>
 
               <div>
                 <span className="block text-xs font-medium text-[#BDBDC7] mb-1">
-                  Arah
+                  Order
                 </span>
                 <button
                   type="button"
                   onClick={() =>
                     setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))
                   }
-                  aria-label={`Ubah arah urutan, saat ini ${
-                    sortOrder === "desc" ? "menurun" : "menaik"
+                  aria-label={`Toggle sort order, currently ${
+                    sortOrder === "desc" ? "descending" : "ascending"
                   }`}
                   className="min-w-14 min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 font-mono text-xs text-[#F4F4F6] hover:bg-[#2A2A32]"
                 >
@@ -767,7 +784,9 @@ export function DashboardClient({
 
           {allTags.length > 0 && (
             <div className="flex items-center gap-2 flex-wrap pt-1">
-              <span className="font-mono text-xs text-[#9494A1] mr-1">Tag:</span>
+              <span className="font-mono text-xs text-[#9494A1] mr-1">
+                Tags:
+              </span>
               {allTags.map((tag) => {
                 const active =
                   selectedTag?.toLowerCase() === tag.label.toLowerCase();
@@ -802,11 +821,12 @@ export function DashboardClient({
       >
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-5">
           <h1 className="text-xl font-semibold tracking-tight text-[#F4F4F6]">
-            Direktori Link &amp; Bookmark Proyek
+            Link Directory &amp; Project Bookmarks
           </h1>
           <div className="flex items-center gap-3">
             <p className="font-mono text-xs text-[#9494A1]">
-              Menampilkan {filteredLinks.length} dari {links.length} link
+              Showing {filteredLinks.length} of {links.length}{" "}
+              {links.length === 1 ? "link" : "links"}
             </p>
             {hasActiveFilters && (
               <button
@@ -814,7 +834,7 @@ export function DashboardClient({
                 onClick={resetAllFilters}
                 className="min-h-11 px-2.5 -my-2 rounded font-mono text-xs text-[#F4F4F6] underline underline-offset-4 hover:text-white"
               >
-                Reset filter
+                Reset filters
               </button>
             )}
           </div>
@@ -826,7 +846,7 @@ export function DashboardClient({
             className="mb-6 rounded-lg border border-[#EF4444] bg-[#2A0E11] p-5 text-[#FCA5A5]"
           >
             <h2 className="text-base font-semibold text-[#F4F4F6] mb-1">
-              Penyimpanan Upstash Redis belum siap
+              Upstash Redis storage is not ready
             </h2>
             <p className="text-sm leading-relaxed mb-4">{loadError}</p>
             <button
@@ -835,7 +855,7 @@ export function DashboardClient({
               disabled={refreshing}
               className="min-h-11 rounded-md border border-[#FCA5A5] bg-[#111115] px-4 py-2 text-sm font-medium text-[#F4F4F6] hover:bg-[#18181E]"
             >
-              {refreshing ? "Memuat ulang..." : "Coba Muat Ulang"}
+              {refreshing ? "Reloading..." : "Retry"}
             </button>
           </section>
         )}
@@ -846,17 +866,17 @@ export function DashboardClient({
             aria-live="polite"
             className="mb-5 rounded-md border border-[#2A2A32] bg-[#111115] px-4 py-3 font-mono text-xs text-[#BDBDC7]"
           >
-            Menyinkronkan daftar link dengan Upstash Redis...
+            Syncing links with Upstash Redis...
           </div>
         )}
 
         {!loadError && links.length === 0 ? (
           <section className="rounded-lg border border-[#2A2A32] bg-[#111115] px-6 py-14 text-center max-w-xl mx-auto my-6">
             <h2 className="text-lg font-semibold text-[#F4F4F6] mb-2">
-              Direktori LinkedMe masih kosong
+              Your LinkedMe directory is empty
             </h2>
             <p className="text-sm text-[#BDBDC7] leading-relaxed mb-6">
-              Simpan repositori proyek, panel server, dashboard database, atau dokumentasi internal beserta custom shortlink /go/[slug] di satu tempat.
+              Store project repositories, server panels, database dashboards, or internal docs alongside custom /go/[slug] shortlinks in one place.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <button
@@ -868,7 +888,7 @@ export function DashboardClient({
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-11 rounded-md bg-[#F4F4F6] px-5 py-2.5 text-sm font-semibold text-[#09090B] hover:bg-white"
               >
                 <PlusIcon className="w-4 h-4" />
-                <span>Tambah Link Pertama</span>
+                <span>Add First Link</span>
               </button>
               <button
                 type="button"
@@ -876,24 +896,24 @@ export function DashboardClient({
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-5 py-2.5 text-sm font-medium text-[#F4F4F6] hover:bg-[#2A2A32]"
               >
                 <DownloadIcon className="w-4 h-4" />
-                <span>Impor Backup JSON</span>
+                <span>Import JSON Backup</span>
               </button>
             </div>
           </section>
         ) : !loadError && filteredLinks.length === 0 ? (
           <section className="rounded-lg border border-[#2A2A32] bg-[#111115] px-6 py-12 text-center max-w-lg mx-auto my-6">
             <h2 className="text-base font-semibold text-[#F4F4F6] mb-1.5">
-              Tidak ada link yang sesuai dengan filter aktif
+              No links match the active filters
             </h2>
             <p className="text-sm text-[#BDBDC7] mb-5">
-              Ubah kata kunci pencarian, kategori, status uptime, atau tag yang dipilih.
+              Adjust your search query, category, uptime status, or selected tag.
             </p>
             <button
               type="button"
               onClick={resetAllFilters}
               className="min-h-11 rounded-md bg-[#F4F4F6] px-4 py-2 text-sm font-semibold text-[#09090B] hover:bg-white"
             >
-              Reset Semua Filter
+              Reset All Filters
             </button>
           </section>
         ) : (
@@ -922,7 +942,7 @@ export function DashboardClient({
                         {item.pinned && (
                           <span className="inline-flex items-center gap-1 rounded border border-[#636370] bg-[#18181E] px-2 py-0.5 text-[11px] font-medium text-[#F4F4F6]">
                             <PinIcon filled className="w-3 h-3" />
-                            <span>Pin</span>
+                            <span>Pinned</span>
                           </span>
                         )}
                       </div>
@@ -980,9 +1000,11 @@ export function DashboardClient({
 
                   <div className="mt-4 pt-3.5 border-t border-[#2A2A32] space-y-3">
                     <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#9494A1]">
-                      <span>{item.clicks} klik</span>
                       <span>
-                        Akses: {formatRelativeTimestamp(item.lastAccessedAt)}
+                        {item.clicks} {item.clicks === 1 ? "click" : "clicks"}
+                      </span>
+                      <span>
+                        Last: {formatRelativeTimestamp(item.lastAccessedAt)}
                       </span>
                     </div>
 
@@ -992,7 +1014,7 @@ export function DashboardClient({
                         onClick={() =>
                           handleCopy(
                             shortUrl,
-                            `Shortlink /go/${item.slug} disalin`,
+                            `Copied shortlink /go/${item.slug}`,
                             `short-${item.id}`
                           )
                         }
@@ -1011,7 +1033,7 @@ export function DashboardClient({
                         onClick={() =>
                           handleCopy(
                             item.url,
-                            `URL asli "${item.title}" disalin`,
+                            `Copied URL for "${item.title}"`,
                             `raw-${item.id}`
                           )
                         }
@@ -1031,12 +1053,12 @@ export function DashboardClient({
                         type="button"
                         disabled={isPinging}
                         onClick={() => handlePingSingle(item.id)}
-                        aria-label={`Cek status HTTP untuk ${item.title}`}
-                        title="Cek status HTTP"
+                        aria-label={`Check HTTP status for ${item.title}`}
+                        title="Check HTTP status"
                         className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-11 rounded-md border border-[#2A2A32] bg-[#09090B] px-2.5 text-xs text-[#BDBDC7] hover:border-[#636370] hover:text-[#F4F4F6] disabled:opacity-50"
                       >
                         <PulseIcon className="w-3.5 h-3.5" />
-                        <span>{isPinging ? "Ping..." : "Ping"}</span>
+                        <span>{isPinging ? "Pinging..." : "Ping"}</span>
                       </button>
 
                       <button
@@ -1044,11 +1066,11 @@ export function DashboardClient({
                         onClick={() => handleTogglePin(item)}
                         aria-label={
                           item.pinned
-                            ? `Lepas sematan ${item.title}`
-                            : `Sematkan ${item.title}`
+                            ? `Unpin ${item.title}`
+                            : `Pin ${item.title}`
                         }
                         aria-pressed={item.pinned}
-                        title={item.pinned ? "Lepas pin" : "Pin ke atas"}
+                        title={item.pinned ? "Unpin" : "Pin to top"}
                         className={`inline-flex items-center justify-center min-w-11 min-h-11 rounded-md border ${
                           item.pinned
                             ? "border-[#F4F4F6] bg-[#F4F4F6] text-[#09090B]"
@@ -1074,8 +1096,8 @@ export function DashboardClient({
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(item)}
-                        aria-label={`Hapus link ${item.title}`}
-                        title="Hapus"
+                        aria-label={`Delete link ${item.title}`}
+                        title="Delete"
                         className="inline-flex items-center justify-center min-w-11 min-h-11 rounded-md border border-[#2A2A32] bg-[#09090B] text-[#BDBDC7] hover:border-[#EF4444] hover:text-[#FCA5A5]"
                       >
                         <TrashIcon className="w-4 h-4" />
@@ -1091,9 +1113,11 @@ export function DashboardClient({
 
       <footer className="border-t border-[#2A2A32] bg-[#09090B] mt-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#9494A1]">
-          <span>LinkedMe · Personal Link Hub &amp; Project Bookmark Manager</span>
+          <span>
+            LinkedMe · Personal Link Hub &amp; Project Bookmark Manager
+          </span>
           <span className="font-mono">
-            Pintasan: Ctrl+K (Command Palette) · Alt+N (Link Baru)
+            Shortcuts: Ctrl+K (Command Palette) · Alt+N (New Link)
           </span>
         </div>
       </footer>
@@ -1126,8 +1150,8 @@ export function DashboardClient({
           });
           pushToast(
             isNew
-              ? `Link "${saved.title}" ditambahkan (/go/${saved.slug}).`
-              : `Perubahan "${saved.title}" disimpan.`
+              ? `Added "${saved.title}" (/go/${saved.slug}).`
+              : `Saved changes to "${saved.title}".`
           );
         }}
       />
@@ -1157,14 +1181,14 @@ export function DashboardClient({
               id="delete-dialog-title"
               className="text-base font-semibold text-[#F4F4F6]"
             >
-              Hapus link &ldquo;{deleteTarget.title}&rdquo;?
+              Delete link &ldquo;{deleteTarget.title}&rdquo;?
             </h2>
             <p className="text-sm text-[#BDBDC7] leading-relaxed">
-              Shortlink{" "}
+              The shortlink{" "}
               <code className="rounded bg-[#18181E] px-1.5 py-0.5 font-mono text-xs text-[#F4F4F6]">
                 /go/{deleteTarget.slug}
               </code>{" "}
-              akan berhenti berfungsi dan data dihapus permanen dari Upstash Redis.
+              will stop working and all data will be permanently removed from Upstash Redis.
             </p>
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
               <button
@@ -1172,7 +1196,7 @@ export function DashboardClient({
                 onClick={() => setDeleteTarget(null)}
                 className="min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-4 py-2 text-sm font-medium text-[#F4F4F6] hover:bg-[#2A2A32]"
               >
-                Batal
+                Cancel
               </button>
               <button
                 type="button"
@@ -1180,7 +1204,7 @@ export function DashboardClient({
                 onClick={confirmDeleteLink}
                 className="min-h-11 rounded-md border border-[#EF4444] bg-[#2A0E11] px-4 py-2 text-sm font-semibold text-[#FCA5A5] hover:bg-[#3B1217] disabled:opacity-50"
               >
-                {deleting ? "Menghapus..." : "Hapus Permanen"}
+                {deleting ? "Deleting..." : "Delete Permanently"}
               </button>
             </div>
           </div>

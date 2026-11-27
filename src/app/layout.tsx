@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s · LinkedMe",
   },
   description:
-    "Direktori bookmark proyek pribadi, shortlink router /go/[slug], dan pemantau status HTTP berbasis Next.js dan Upstash Redis.",
+    "Personal project bookmark directory, /go/[slug] shortlink router, and HTTP uptime monitor powered by Next.js and Upstash Redis.",
   robots: {
     index: false,
     follow: false,
@@ -42,12 +42,12 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="id"
+      lang="en"
       className={`${plexSans.variable} ${plexMono.variable} dark`}
     >
       <body className="bg-[#09090B] text-[#F4F4F6] selection:bg-[#F4F4F6] selection:text-[#09090B]">
         <a href="#main-content" className="skip-link">
-          Lewati ke konten utama
+          Skip to main content
         </a>
         {children}
       </body>

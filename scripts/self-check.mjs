@@ -79,6 +79,21 @@ function checkPrivateHost(rawUrl) {
   return true;
 }
 
+const VALID_CATEGORIES = new Set([
+  "Project",
+  "Hosting",
+  "Database",
+  "Panel",
+  "Docs",
+  "Other",
+]);
+
+function normalizeCategory(value) {
+  return typeof value === "string" && VALID_CATEGORIES.has(value)
+    ? value
+    : "Other";
+}
+
 function collectProjectFiles(dir, acc = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (
@@ -91,7 +106,10 @@ function collectProjectFiles(dir, acc = []) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       collectProjectFiles(fullPath, acc);
-    } else if (/\.(ts|tsx|mjs|md|css|json)$/.test(entry.name) && entry.name !== "package-lock.json") {
+    } else if (
+      /\.(ts|tsx|mjs|md|css|json)$/.test(entry.name) &&
+      entry.name !== "package-lock.json"
+    ) {
       acc.push(fullPath);
     }
   }
@@ -102,9 +120,21 @@ const secret = "0123456789abcdef0123456789abcdef";
 const now = 1_700_000_000_000;
 const validToken = await createToken(secret, now, 3600);
 
-assert.equal(await verifyToken(validToken, secret, now + 5000), true, "Valid session token should pass");
-assert.equal(await verifyToken(validToken, secret, now + 4_000_000), false, "Expired session token must fail");
-assert.equal(await verifyToken(validToken, "wrong_secret_0123456789abcdef", now), false, "Wrong secret must fail");
+assert.equal(
+  await verifyToken(validToken, secret, now + 5000),
+  true,
+  "Valid session token should pass"
+);
+assert.equal(
+  await verifyToken(validToken, secret, now + 4_000_000),
+  false,
+  "Expired session token must fail"
+);
+assert.equal(
+  await verifyToken(validToken, "wrong_secret_0123456789abcdef", now),
+  false,
+  "Wrong secret must fail"
+);
 assert.equal(
   await verifyToken(validToken.replace("owner.", "admin."), secret, now),
   false,
@@ -119,6 +149,11 @@ assert.equal(checkPrivateHost("http://192.168.1.10/admin"), false);
 assert.equal(checkPrivateHost("http://10.0.0.5/internal"), false);
 assert.equal(checkPrivateHost("http://[::1]:3000"), false);
 
+assert.equal(normalizeCategory("Project"), "Project");
+assert.equal(normalizeCategory("Other"), "Other");
+assert.equal(normalizeCategory("Lainnya"), "Other");
+assert.equal(normalizeCategory(undefined), "Other");
+
 const repoRoot = process.cwd();
 const files = collectProjectFiles(repoRoot);
 for (const file of files) {
@@ -130,4 +165,6 @@ for (const file of files) {
   );
 }
 
-console.log(`Self-check passed (${files.length} project files audited, HMAC + SSRF assertions verified).`);
+console.log(
+  `Self-check passed (${files.length} project files audited, HMAC + SSRF + category assertions verified).`
+);

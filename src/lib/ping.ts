@@ -96,7 +96,7 @@ export async function probeUrlStatus(rawUrl: string): Promise<LinkStatusCheck> {
       statusCode: null,
       latencyMs: Math.round(performance.now() - startedAt),
       checkedAt,
-      error: "Terlalu banyak pengalihan (redirect loop).",
+      error: "Too many redirects (redirect loop).",
     };
   } catch (err) {
     const latencyMs = Math.round(performance.now() - startedAt);
@@ -109,7 +109,7 @@ export async function probeUrlStatus(rawUrl: string): Promise<LinkStatusCheck> {
       statusCode: null,
       latencyMs,
       checkedAt,
-      error: isTimeout ? "Batas waktu habis (timeout 8d)" : "Gagal terhubung",
+      error: isTimeout ? "Request timed out (8s)" : "Connection failed",
     };
   }
 }

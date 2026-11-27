@@ -22,24 +22,24 @@ export function validateSlug(
   raw: unknown
 ): { ok: true; slug: string } | { ok: false; error: string } {
   if (typeof raw !== "string") {
-    return { ok: false, error: "Slug wajib berupa teks." };
+    return { ok: false, error: "Slug must be a string." };
   }
   const slug = raw.trim().toLowerCase();
   if (!slug) {
-    return { ok: false, error: "Slug pendek wajib diisi." };
+    return { ok: false, error: "Short slug is required." };
   }
   if (slug.length > 64) {
-    return { ok: false, error: "Slug maksimal 64 karakter." };
+    return { ok: false, error: "Slug must be 64 characters or fewer." };
   }
   if (!SLUG_PATTERN.test(slug)) {
     return {
       ok: false,
       error:
-        "Slug hanya boleh berisi huruf kecil, angka, tanda hubung (-), atau garis bawah (_), serta diawali dan diakhiri huruf/angka.",
+        "Slug may only contain lowercase letters, numbers, hyphens (-), or underscores (_), and must start and end with a letter or number.",
     };
   }
   if (RESERVED_SLUGS.has(slug)) {
-    return { ok: false, error: `Slug "${slug}" dicadangkan oleh sistem.` };
+    return { ok: false, error: `Slug "${slug}" is reserved by the system.` };
   }
   return { ok: true, slug };
 }
@@ -48,23 +48,26 @@ export function validateHttpUrl(
   raw: unknown
 ): { ok: true; url: string } | { ok: false; error: string } {
   if (typeof raw !== "string" || !raw.trim()) {
-    return { ok: false, error: "URL tujuan wajib diisi." };
+    return { ok: false, error: "Destination URL is required." };
   }
   const trimmed = raw.trim();
   if (trimmed.length > 2048) {
-    return { ok: false, error: "URL tujuan terlalu panjang (maksimal 2048 karakter)." };
+    return {
+      ok: false,
+      error: "Destination URL is too long (maximum 2048 characters).",
+    };
   }
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return {
         ok: false,
-        error: "URL harus diawali dengan protokol http:// atau https://.",
+        error: "URL must start with http:// or https://.",
       };
     }
     return { ok: true, url: parsed.toString() };
   } catch {
-    return { ok: false, error: "Format URL tujuan tidak valid." };
+    return { ok: false, error: "Invalid destination URL format." };
   }
 }
 
@@ -76,11 +79,11 @@ export function isSafePingTarget(
   try {
     parsed = new URL(rawUrl);
   } catch {
-    return { ok: false, error: "URL tidak valid." };
+    return { ok: false, error: "Invalid URL." };
   }
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return { ok: false, error: "Protokol URL tidak didukung untuk ping." };
+    return { ok: false, error: "URL protocol is not supported for ping." };
   }
 
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
@@ -98,7 +101,7 @@ export function isSafePingTarget(
   ) {
     return {
       ok: false,
-      error: "Host lokal atau jaringan internal diblokir dari server ping.",
+      error: "Local or internal hosts are blocked from server-side ping.",
     };
   }
 
@@ -117,7 +120,7 @@ export function isSafePingTarget(
     if (isPrivate) {
       return {
         ok: false,
-        error: "Alamat IP privat atau metadata cloud diblokir dari server ping.",
+        error: "Private IP addresses or cloud metadata endpoints are blocked.",
       };
     }
   }
@@ -130,6 +133,12 @@ export function isValidCategory(value: unknown): value is LinkCategory {
     typeof value === "string" &&
     (LINK_CATEGORIES as readonly string[]).includes(value)
   );
+}
+
+// Map legacy stored category values (e.g. "Lainnya") to "Other" for backward compatibility.
+export function normalizeCategory(value: unknown): LinkCategory {
+  if (isValidCategory(value)) return value;
+  return "Other";
 }
 
 export function normalizeTags(raw: unknown): string[] {
@@ -159,16 +168,16 @@ export function validateLinkInput(
   payload: unknown
 ): { ok: true; data: ValidatedLinkInput } | { ok: false; error: string } {
   if (!payload || typeof payload !== "object") {
-    return { ok: false, error: "Payload data link tidak valid." };
+    return { ok: false, error: "Invalid link payload." };
   }
 
   const record = payload as Record<string, unknown>;
   const title = typeof record.title === "string" ? record.title.trim() : "";
   if (!title) {
-    return { ok: false, error: "Judul link wajib diisi." };
+    return { ok: false, error: "Link title is required." };
   }
   if (title.length > 120) {
-    return { ok: false, error: "Judul link maksimal 120 karakter." };
+    return { ok: false, error: "Link title must be 120 characters or fewer." };
   }
 
   const urlCheck = validateHttpUrl(record.url);
@@ -177,9 +186,7 @@ export function validateLinkInput(
   const slugCheck = validateSlug(record.slug);
   if (!slugCheck.ok) return slugCheck;
 
-  const category: LinkCategory = isValidCategory(record.category)
-    ? record.category
-    : "Lainnya";
+  const category = normalizeCategory(record.category);
 
   const note =
     typeof record.note === "string" ? record.note.trim().slice(0, 500) : "";
@@ -253,7 +260,8 @@ export function coerceImportedLink(
         statusCode: typeof lc.statusCode === "number" ? lc.statusCode : null,
         latencyMs: typeof lc.latencyMs === "number" ? lc.latencyMs : null,
         checkedAt:
-          typeof lc.checkedAt === "string" && !Number.isNaN(Date.parse(lc.checkedAt))
+          typeof lc.checkedAt === "string" &&
+          !Number.isNaN(Date.parse(lc.checkedAt))
             ? new Date(lc.checkedAt).toISOString()
             : now,
         error: typeof lc.error === "string" ? lc.error.slice(0, 180) : undefined,

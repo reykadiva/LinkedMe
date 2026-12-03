@@ -15,7 +15,10 @@
 - **Why this layout**: The workspace centers on one primary task (finding, launching, copying, or pinging a project link in under two seconds), pairing a compact command bar and category/tag filter strip with a responsive link directory instead of template stat cards or fake charts.
 - **Why this spacing**: Tight internal row/card padding (`14px` to `18px`) with distinct structural section gaps (`24px` mobile, `32px` desktop) maximizes visible links above the fold while preserving 44x44px touch targets.
 - **Why cards and rows**: Each bookmark groups five distinct operational controls (launch URL, copy original URL, copy `/go/[slug]`, single ping check, pin/edit/delete) plus status telemetry that require bounded containers across 1-column mobile, 2-column tablet, and 3-column desktop widths.
-- **Why these icons**: Fourteen bespoke 1.5px inline SVG glyphs (search, plus, pin, copy, external arrow, pulse check, edit, trash, download, upload, tag, lock, close, filter) map 1:1 to real actions with zero decorative sparkles or stock icon bloat.
+- **Why these icons**: Sixteen bespoke 1.5px inline SVG glyphs (search, plus, pin, copy, check, external arrow, pulse check, edit, trash, download, upload, lock, close, logout, stacked layers, next arrow) map 1:1 to real actions with zero decorative sparkles or stock icon bloat.
+- **Why the Links and Snippets tabs**: Both surfaces answer the same daily question (which text or link do I reuse right now), so they share one header, one tab strip, and one footer instead of a second page; the active tab is marked by a 2px chalk underline on the header hairline, matching the /go prefix motif without adding a second navigation layer.
+- **Why the copy-recency chip**: A chip inverted to chalk (`#F4F4F6` fill, `#09090B` ink) marks a snippet copied in the last 30 minutes, giving one glanceable "already sent today" signal without introducing a new hue to the monochrome palette.
+- **Why the Copy Next button carries the next arrow glyph**: The arrow reads as rotation order (oldest copy timestamp first), so the fastest action in the tab explains itself before it is pressed.
 
 ## Verified Contrast Tokens (WCAG AA)
 

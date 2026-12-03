@@ -1,8 +1,11 @@
 import {
   LINK_CATEGORIES,
+  SNIPPET_CATEGORIES,
   type LinkCategory,
   type LinkItem,
+  type SnippetCategory,
   type ValidatedLinkInput,
+  type ValidatedSnippetInput,
 } from "./types";
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-_]{0,62}[a-z0-9])?$/;
@@ -203,6 +206,91 @@ export function validateLinkInput(
       tags,
       note,
       pinned,
+    },
+  };
+}
+
+export const SNIPPET_TITLE_MAX = 120;
+export const SNIPPET_CONTENT_MAX = 5000;
+
+export function isValidSnippetCategory(
+  value: unknown
+): value is SnippetCategory {
+  return (
+    typeof value === "string" &&
+    (SNIPPET_CATEGORIES as readonly string[]).includes(value)
+  );
+}
+
+export function normalizeSnippetCategory(value: unknown): SnippetCategory {
+  if (isValidSnippetCategory(value)) return value;
+  return "General";
+}
+
+// Bulk Add separator: a line holding three or more hyphens splits the pasted text into separate snippets.
+const BULK_SEPARATOR_PATTERN = /^-{3,}$/;
+
+export function splitSnippetBlocks(raw: string): string[] {
+  if (!raw.trim()) return [];
+
+  const blocks: string[][] = [[]];
+  for (const line of raw.split(/\r?\n/)) {
+    if (BULK_SEPARATOR_PATTERN.test(line.trim())) {
+      blocks.push([]);
+      continue;
+    }
+    blocks[blocks.length - 1].push(line);
+  }
+
+  return blocks
+    .map((block) => block.join("\n").trim())
+    .filter((block) => block.length > 0);
+}
+
+export function deriveSnippetTitle(content: string): string {
+  const firstLine = content.split(/\r?\n/).find((line) => line.trim().length > 0);
+  const cleaned = (firstLine ?? "")
+    .replace(/^[#>*\-\s]+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!cleaned) return "Untitled snippet";
+  if (cleaned.length <= SNIPPET_TITLE_MAX) return cleaned;
+  return `${cleaned.slice(0, SNIPPET_TITLE_MAX - 3).trimEnd()}...`;
+}
+
+export function validateSnippetInput(
+  payload: unknown
+): { ok: true; data: ValidatedSnippetInput } | { ok: false; error: string } {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "Invalid snippet payload." };
+  }
+
+  const record = payload as Record<string, unknown>;
+  const content =
+    typeof record.content === "string" ? record.content.trim() : "";
+  if (!content) {
+    return { ok: false, error: "Promo snippet text is required." };
+  }
+  if (content.length > SNIPPET_CONTENT_MAX) {
+    return {
+      ok: false,
+      error: `Snippet text must be ${SNIPPET_CONTENT_MAX} characters or fewer.`,
+    };
+  }
+
+  const rawTitle = typeof record.title === "string" ? record.title.trim() : "";
+  const title = (rawTitle || deriveSnippetTitle(content)).slice(
+    0,
+    SNIPPET_TITLE_MAX
+  );
+
+  return {
+    ok: true,
+    data: {
+      title,
+      content,
+      category: normalizeSnippetCategory(record.category),
     },
   };
 }

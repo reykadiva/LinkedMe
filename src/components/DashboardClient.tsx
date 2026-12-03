@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   LINK_CATEGORIES,
@@ -8,6 +9,7 @@ import {
   type LinkItem,
   type LinkStatusCheck,
   type PingState,
+  type SnippetItem,
   type SortField,
   type SortOrder,
 } from "@/lib/types";
@@ -27,13 +29,18 @@ import {
   TrashIcon,
 } from "./Icons";
 import { LinkFormModal } from "./LinkFormModal";
+import { SnippetsPanel } from "./SnippetsPanel";
 import { ToastRegion, type ToastItem } from "./ToastRegion";
 
 interface DashboardClientProps {
   initialLinks: LinkItem[];
   initialError: string | null;
   configuredBaseUrl: string;
+  initialSnippets: SnippetItem[];
+  initialSnippetsError: string | null;
 }
+
+type DashboardTab = "links" | "snippets";
 
 function formatRelativeTimestamp(iso: string | null): string {
   if (!iso) return "Never accessed";
@@ -129,10 +136,14 @@ export function DashboardClient({
   initialLinks,
   initialError,
   configuredBaseUrl,
+  initialSnippets,
+  initialSnippetsError,
 }: DashboardClientProps) {
   const router = useRouter();
 
+  const [activeTab, setActiveTab] = useState<DashboardTab>("links");
   const [links, setLinks] = useState<LinkItem[]>(initialLinks);
+  const [snippets, setSnippets] = useState<SnippetItem[]>(initialSnippets);
   const [loadError, setLoadError] = useState<string | null>(initialError);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -159,6 +170,35 @@ export function DashboardClient({
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
+  const tabRefs = useRef<Record<DashboardTab, HTMLButtonElement | null>>({
+    links: null,
+    snippets: null,
+  });
+
+  function selectTab(tab: DashboardTab) {
+    setActiveTab(tab);
+    tabRefs.current[tab]?.focus();
+  }
+
+  function handleTabKeyDown(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    tab: DashboardTab
+  ) {
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      selectTab(tab === "links" ? "snippets" : "links");
+      return;
+    }
+    if (event.key === "Home") {
+      event.preventDefault();
+      selectTab("links");
+      return;
+    }
+    if (event.key === "End") {
+      event.preventDefault();
+      selectTab("snippets");
+    }
+  }
 
   const [runtimeOrigin, setRuntimeOrigin] = useState(configuredBaseUrl);
   useEffect(() => {
@@ -570,62 +610,74 @@ export function DashboardClient({
             </div>
             <span className="hidden md:inline-block h-4 w-px bg-[#2A2A32]" />
             <p className="hidden md:block font-mono text-xs text-[#9494A1]">
-              {summaryCounts.total}{" "}
-              {summaryCounts.total === 1 ? "link" : "links"} ·{" "}
-              {summaryCounts.pinned} pinned · {summaryCounts.online} online
-              {summaryCounts.down > 0 ? ` · ${summaryCounts.down} down` : ""}
+              {activeTab === "snippets" ? (
+                <>
+                  {snippets.length}{" "}
+                  {snippets.length === 1 ? "snippet" : "snippets"} saved
+                </>
+              ) : (
+                <>
+                  {summaryCounts.total}{" "}
+                  {summaryCounts.total === 1 ? "link" : "links"} ·{" "}
+                  {summaryCounts.pinned} pinned · {summaryCounts.online} online
+                  {summaryCounts.down > 0 ? ` · ${summaryCounts.down} down` : ""}
+                </>
+              )}
             </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="inline-flex items-center gap-2.5 min-h-11 rounded-md border border-[#636370] bg-[#111115] px-3 text-sm text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#18181E]"
-            >
-              <SearchIcon className="w-4 h-4 text-[#9494A1]" />
-              <span className="hidden sm:inline">Quick search</span>
-              <kbd className="rounded border border-[#2A2A32] bg-[#09090B] px-1.5 py-0.5 font-mono text-[11px] text-[#9494A1]">
-                Ctrl+K
-              </kbd>
-            </button>
+            {activeTab === "links" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPaletteOpen(true)}
+                  className="inline-flex items-center gap-2.5 min-h-11 rounded-md border border-[#636370] bg-[#111115] px-3 text-sm text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#18181E]"
+                >
+                  <SearchIcon className="w-4 h-4 text-[#9494A1]" />
+                  <span className="hidden sm:inline">Quick search</span>
+                  <kbd className="rounded border border-[#2A2A32] bg-[#09090B] px-1.5 py-0.5 font-mono text-[11px] text-[#9494A1]">
+                    Ctrl+K
+                  </kbd>
+                </button>
 
-            <button
-              type="button"
-              disabled={bulkPinging || links.length === 0}
-              onClick={handleBulkPing}
-              className="inline-flex items-center gap-2 min-h-11 rounded-md border border-[#636370] bg-[#111115] px-3 text-sm text-[#F4F4F6] hover:bg-[#18181E] disabled:opacity-50"
-            >
-              <PulseIcon className="w-4 h-4" />
-              <span className="hidden lg:inline">
-                {bulkPinging ? "Checking..." : "Check All URLs"}
-              </span>
-              <span className="lg:hidden font-mono text-xs">
-                {bulkPinging ? "Ping..." : "Ping"}
-              </span>
-            </button>
+                <button
+                  type="button"
+                  disabled={bulkPinging || links.length === 0}
+                  onClick={handleBulkPing}
+                  className="inline-flex items-center gap-2 min-h-11 rounded-md border border-[#636370] bg-[#111115] px-3 text-sm text-[#F4F4F6] hover:bg-[#18181E] disabled:opacity-50"
+                >
+                  <PulseIcon className="w-4 h-4" />
+                  <span className="hidden lg:inline">
+                    {bulkPinging ? "Checking..." : "Check All URLs"}
+                  </span>
+                  <span className="lg:hidden font-mono text-xs">
+                    {bulkPinging ? "Ping..." : "Ping"}
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setBackupOpen(true)}
-              className="inline-flex items-center gap-2 min-h-11 rounded-md border border-[#636370] bg-[#111115] px-3 text-sm text-[#F4F4F6] hover:bg-[#18181E]"
-            >
-              <DownloadIcon className="w-4 h-4" />
-              <span className="hidden md:inline">Backup</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setBackupOpen(true)}
+                  className="inline-flex items-center gap-2 min-h-11 rounded-md border border-[#636370] bg-[#111115] px-3 text-sm text-[#F4F4F6] hover:bg-[#18181E]"
+                >
+                  <DownloadIcon className="w-4 h-4" />
+                  <span className="hidden md:inline">Backup</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setEditingLink(null);
-                setFormOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 min-h-11 rounded-md bg-[#F4F4F6] px-3.5 text-sm font-semibold text-[#09090B] hover:bg-white active:bg-[#D4D4DC]"
-            >
-              <PlusIcon className="w-4 h-4" />
-              <span>New Link</span>
-            </button>
-
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingLink(null);
+                    setFormOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-11 rounded-md bg-[#F4F4F6] px-3.5 text-sm font-semibold text-[#09090B] hover:bg-white active:bg-[#D4D4DC]"
+                >
+                  <PlusIcon className="w-4 h-4" />
+                  <span>New Link</span>
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={handleLogout}
@@ -639,477 +691,556 @@ export function DashboardClient({
         </div>
       </header>
 
-      <nav
-        aria-label="Category, status, tag filters, and sorting"
-        className="border-b border-[#2A2A32] bg-[#111115]"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-3.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={selectedCategory === "ALL"}
-              onClick={() => setSelectedCategory("ALL")}
-              className={`inline-flex items-center gap-1.5 min-h-11 rounded-md px-3 text-xs font-medium border transition-colors ${
-                selectedCategory === "ALL"
-                  ? "bg-[#F4F4F6] text-[#09090B] border-[#F4F4F6]"
-                  : "bg-[#18181E] text-[#BDBDC7] border-[#636370] hover:text-[#F4F4F6]"
-              }`}
-            >
-              <span>All</span>
-              <span className="font-mono opacity-80">{categoryCounts.ALL}</span>
-            </button>
+      <div className="border-b border-[#2A2A32] bg-[#111115]">
+        <div
+          role="tablist"
+          aria-label="Dashboard sections"
+          className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            id="tab-links"
+            aria-selected={activeTab === "links"}
+            aria-controls="panel-links"
+            tabIndex={activeTab === "links" ? 0 : -1}
+            ref={(node) => {
+              tabRefs.current.links = node;
+            }}
+            onClick={() => setActiveTab("links")}
+            onKeyDown={(event) => handleTabKeyDown(event, "links")}
+            className={`inline-flex items-center gap-1.5 min-h-11 px-3 text-sm border-b-2 -mb-px transition-colors ${
+              activeTab === "links"
+                ? "border-[#F4F4F6] text-[#F4F4F6] font-medium"
+                : "border-transparent text-[#9494A1] hover:text-[#BDBDC7]"
+            }`}
+          >
+            <span>Links</span>
+            <span className="font-mono text-xs opacity-70">{links.length}</span>
+          </button>
 
-            {LINK_CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat;
-              return (
+          <button
+            type="button"
+            role="tab"
+            id="tab-snippets"
+            aria-selected={activeTab === "snippets"}
+            aria-controls="panel-snippets"
+            tabIndex={activeTab === "snippets" ? 0 : -1}
+            ref={(node) => {
+              tabRefs.current.snippets = node;
+            }}
+            onClick={() => setActiveTab("snippets")}
+            onKeyDown={(event) => handleTabKeyDown(event, "snippets")}
+            className={`inline-flex items-center gap-1.5 min-h-11 px-3 text-sm border-b-2 -mb-px transition-colors ${
+              activeTab === "snippets"
+                ? "border-[#F4F4F6] text-[#F4F4F6] font-medium"
+                : "border-transparent text-[#9494A1] hover:text-[#BDBDC7]"
+            }`}
+          >
+            <span>Snippets</span>
+            <span className="font-mono text-xs opacity-70">
+              {snippets.length}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {activeTab === "links" ? (
+        <div
+          role="tabpanel"
+          id="panel-links"
+          aria-labelledby="tab-links"
+          tabIndex={-1}
+          className="flex flex-col flex-1"
+        >
+          <nav
+            aria-label="Category, status, tag filters, and sorting"
+            className="border-b border-[#2A2A32] bg-[#111115]"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-3.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
-                  key={cat}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedCategory(cat)}
+                  aria-pressed={selectedCategory === "ALL"}
+                  onClick={() => setSelectedCategory("ALL")}
                   className={`inline-flex items-center gap-1.5 min-h-11 rounded-md px-3 text-xs font-medium border transition-colors ${
-                    active
+                    selectedCategory === "ALL"
                       ? "bg-[#F4F4F6] text-[#09090B] border-[#F4F4F6]"
                       : "bg-[#18181E] text-[#BDBDC7] border-[#636370] hover:text-[#F4F4F6]"
                   }`}
                 >
-                  <span>{cat}</span>
-                  <span className="font-mono opacity-80">
-                    {categoryCounts[cat] ?? 0}
-                  </span>
+                  <span>All</span>
+                  <span className="font-mono opacity-80">{categoryCounts.ALL}</span>
                 </button>
-              );
-            })}
 
-            <button
-              type="button"
-              aria-pressed={pinnedOnly}
-              onClick={() => setPinnedOnly((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 min-h-11 rounded-md px-3 text-xs font-medium border transition-colors ${
-                pinnedOnly
-                  ? "bg-[#F4F4F6] text-[#09090B] border-[#F4F4F6]"
-                  : "bg-[#18181E] text-[#BDBDC7] border-[#636370] hover:text-[#F4F4F6]"
-              }`}
-            >
-              <PinIcon filled={pinnedOnly} className="w-3.5 h-3.5" />
-              <span>Pinned</span>
-            </button>
-          </div>
+                {LINK_CATEGORIES.map((cat) => {
+                  const active = selectedCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`inline-flex items-center gap-1.5 min-h-11 rounded-md px-3 text-xs font-medium border transition-colors ${
+                        active
+                          ? "bg-[#F4F4F6] text-[#09090B] border-[#F4F4F6]"
+                          : "bg-[#18181E] text-[#BDBDC7] border-[#636370] hover:text-[#F4F4F6]"
+                      }`}
+                    >
+                      <span>{cat}</span>
+                      <span className="font-mono opacity-80">
+                        {categoryCounts[cat] ?? 0}
+                      </span>
+                    </button>
+                  );
+                })}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-            <div className="sm:col-span-2 lg:col-span-5">
-              <label
-                htmlFor="directory-filter-input"
-                className="block text-xs font-medium text-[#BDBDC7] mb-1"
-              >
-                Keyword Filter
-              </label>
-              <div className="relative">
-                <SearchIcon className="w-4 h-4 text-[#9494A1] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="directory-filter-input"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter by title, domain, /go/slug, or note..."
-                  className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] pl-10 pr-3.5 py-2 text-sm text-[#F4F4F6] placeholder:text-[#9494A1]"
-                />
-              </div>
-            </div>
-
-            <div className="lg:col-span-3">
-              <label
-                htmlFor="status-filter-select"
-                className="block text-xs font-medium text-[#BDBDC7] mb-1"
-              >
-                Uptime Status
-              </label>
-              <select
-                id="status-filter-select"
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as "ALL" | PingState)
-                }
-                className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 py-2 text-sm text-[#F4F4F6]"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="online">Online (&lt; 800ms)</option>
-                <option value="slow">Slow (&gt;= 800ms)</option>
-                <option value="down">Down / Error</option>
-                <option value="unchecked">Unchecked</option>
-              </select>
-            </div>
-
-            <div className="lg:col-span-4 flex gap-2">
-              <div className="flex-1 min-w-0">
-                <label
-                  htmlFor="sort-field-select"
-                  className="block text-xs font-medium text-[#BDBDC7] mb-1"
-                >
-                  Sort By
-                </label>
-                <select
-                  id="sort-field-select"
-                  value={sortField}
-                  onChange={(e) => setSortField(e.target.value as SortField)}
-                  className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 py-2 text-sm text-[#F4F4F6]"
-                >
-                  <option value="updatedAt">Last Updated</option>
-                  <option value="createdAt">Created Date</option>
-                  <option value="clicks">Total Clicks</option>
-                  <option value="lastAccessedAt">Last Accessed</option>
-                  <option value="title">Title (A to Z)</option>
-                </select>
-              </div>
-
-              <div>
-                <span className="block text-xs font-medium text-[#BDBDC7] mb-1">
-                  Order
-                </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))
-                  }
-                  aria-label={`Toggle sort order, currently ${
-                    sortOrder === "desc" ? "descending" : "ascending"
+                  aria-pressed={pinnedOnly}
+                  onClick={() => setPinnedOnly((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 min-h-11 rounded-md px-3 text-xs font-medium border transition-colors ${
+                    pinnedOnly
+                      ? "bg-[#F4F4F6] text-[#09090B] border-[#F4F4F6]"
+                      : "bg-[#18181E] text-[#BDBDC7] border-[#636370] hover:text-[#F4F4F6]"
                   }`}
-                  className="min-w-14 min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 font-mono text-xs text-[#F4F4F6] hover:bg-[#2A2A32]"
                 >
-                  {sortOrder === "desc" ? "DESC" : "ASC"}
+                  <PinIcon filled={pinnedOnly} className="w-3.5 h-3.5" />
+                  <span>Pinned</span>
                 </button>
               </div>
-            </div>
-          </div>
 
-          {allTags.length > 0 && (
-            <div className="flex items-center gap-2 flex-wrap pt-1">
-              <span className="font-mono text-xs text-[#9494A1] mr-1">
-                Tags:
-              </span>
-              {allTags.map((tag) => {
-                const active =
-                  selectedTag?.toLowerCase() === tag.label.toLowerCase();
-                return (
-                  <button
-                    key={tag.label}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      setSelectedTag(active ? null : tag.label)
-                    }
-                    className={`inline-flex items-center gap-1 min-h-11 rounded-md px-2.5 font-mono text-xs border ${
-                      active
-                        ? "bg-[#F4F4F6] text-[#09090B] border-[#F4F4F6] font-medium"
-                        : "bg-[#09090B] text-[#BDBDC7] border-[#2A2A32] hover:border-[#636370] hover:text-[#F4F4F6]"
-                    }`}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                <div className="sm:col-span-2 lg:col-span-5">
+                  <label
+                    htmlFor="directory-filter-input"
+                    className="block text-xs font-medium text-[#BDBDC7] mb-1"
                   >
-                    <span>#{tag.label}</span>
-                    <span className="opacity-75">({tag.count})</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </nav>
+                    Keyword Filter
+                  </label>
+                  <div className="relative">
+                    <SearchIcon className="w-4 h-4 text-[#9494A1] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="directory-filter-input"
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Filter by title, domain, /go/slug, or note..."
+                      className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] pl-10 pr-3.5 py-2 text-sm text-[#F4F4F6] placeholder:text-[#9494A1]"
+                    />
+                  </div>
+                </div>
 
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-5">
-          <h1 className="text-xl font-semibold tracking-tight text-[#F4F4F6]">
-            Link Directory &amp; Project Bookmarks
-          </h1>
-          <div className="flex items-center gap-3">
-            <p className="font-mono text-xs text-[#9494A1]">
-              Showing {filteredLinks.length} of {links.length}{" "}
-              {links.length === 1 ? "link" : "links"}
-            </p>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetAllFilters}
-                className="min-h-11 px-2.5 -my-2 rounded font-mono text-xs text-[#F4F4F6] underline underline-offset-4 hover:text-white"
-              >
-                Reset filters
-              </button>
-            )}
-          </div>
-        </div>
+                <div className="lg:col-span-3">
+                  <label
+                    htmlFor="status-filter-select"
+                    className="block text-xs font-medium text-[#BDBDC7] mb-1"
+                  >
+                    Uptime Status
+                  </label>
+                  <select
+                    id="status-filter-select"
+                    value={statusFilter}
+                    onChange={(e) =>
+                      setStatusFilter(e.target.value as "ALL" | PingState)
+                    }
+                    className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 py-2 text-sm text-[#F4F4F6]"
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="online">Online (&lt; 800ms)</option>
+                    <option value="slow">Slow (&gt;= 800ms)</option>
+                    <option value="down">Down / Error</option>
+                    <option value="unchecked">Unchecked</option>
+                  </select>
+                </div>
 
-        {loadError && (
-          <section
-            role="alert"
-            className="mb-6 rounded-lg border border-[#EF4444] bg-[#2A0E11] p-5 text-[#FCA5A5]"
-          >
-            <h2 className="text-base font-semibold text-[#F4F4F6] mb-1">
-              Upstash Redis storage is not ready
-            </h2>
-            <p className="text-sm leading-relaxed mb-4">{loadError}</p>
-            <button
-              type="button"
-              onClick={refreshLinks}
-              disabled={refreshing}
-              className="min-h-11 rounded-md border border-[#FCA5A5] bg-[#111115] px-4 py-2 text-sm font-medium text-[#F4F4F6] hover:bg-[#18181E]"
-            >
-              {refreshing ? "Reloading..." : "Retry"}
-            </button>
-          </section>
-        )}
-
-        {refreshing && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mb-5 rounded-md border border-[#2A2A32] bg-[#111115] px-4 py-3 font-mono text-xs text-[#BDBDC7]"
-          >
-            Syncing links with Upstash Redis...
-          </div>
-        )}
-
-        {!loadError && links.length === 0 ? (
-          <section className="rounded-lg border border-[#2A2A32] bg-[#111115] px-6 py-14 text-center max-w-xl mx-auto my-6">
-            <h2 className="text-lg font-semibold text-[#F4F4F6] mb-2">
-              Your LinkedMe directory is empty
-            </h2>
-            <p className="text-sm text-[#BDBDC7] leading-relaxed mb-6">
-              Store project repositories, server panels, database dashboards, or internal docs alongside custom /go/[slug] shortlinks in one place.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingLink(null);
-                  setFormOpen(true);
-                }}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-11 rounded-md bg-[#F4F4F6] px-5 py-2.5 text-sm font-semibold text-[#09090B] hover:bg-white"
-              >
-                <PlusIcon className="w-4 h-4" />
-                <span>Add First Link</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setBackupOpen(true)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-5 py-2.5 text-sm font-medium text-[#F4F4F6] hover:bg-[#2A2A32]"
-              >
-                <DownloadIcon className="w-4 h-4" />
-                <span>Import JSON Backup</span>
-              </button>
-            </div>
-          </section>
-        ) : !loadError && filteredLinks.length === 0 ? (
-          <section className="rounded-lg border border-[#2A2A32] bg-[#111115] px-6 py-12 text-center max-w-lg mx-auto my-6">
-            <h2 className="text-base font-semibold text-[#F4F4F6] mb-1.5">
-              No links match the active filters
-            </h2>
-            <p className="text-sm text-[#BDBDC7] mb-5">
-              Adjust your search query, category, uptime status, or selected tag.
-            </p>
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className="min-h-11 rounded-md bg-[#F4F4F6] px-4 py-2 text-sm font-semibold text-[#09090B] hover:bg-white"
-            >
-              Reset All Filters
-            </button>
-          </section>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {filteredLinks.map((item) => {
-              const shortUrl = `${runtimeOrigin}/go/${item.slug}`;
-              const isPinging = pingingIds.has(item.id) || bulkPinging;
-              const shortCopied = copiedKey === `short-${item.id}`;
-              const rawCopied = copiedKey === `raw-${item.id}`;
-
-              return (
-                <article
-                  key={item.id}
-                  className={`flex flex-col justify-between rounded-lg border bg-[#111115] p-4 sm:p-5 transition-colors ${
-                    item.pinned
-                      ? "border-[#9494A1]"
-                      : "border-[#2A2A32] hover:border-[#636370]"
-                  }`}
-                >
-                  <div className="min-w-0 space-y-3">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-1.5">
-                        <span className="rounded border border-[#2A2A32] bg-[#18181E] px-2 py-0.5 text-xs font-medium text-[#BDBDC7]">
-                          {item.category}
-                        </span>
-                        {item.pinned && (
-                          <span className="inline-flex items-center gap-1 rounded border border-[#636370] bg-[#18181E] px-2 py-0.5 text-[11px] font-medium text-[#F4F4F6]">
-                            <PinIcon filled className="w-3 h-3" />
-                            <span>Pinned</span>
-                          </span>
-                        )}
-                      </div>
-                      <StatusBadge check={item.lastCheck} />
-                    </div>
-
-                    <div className="min-w-0">
-                      <h2 className="text-base font-semibold text-[#F4F4F6] leading-snug break-words">
-                        <a
-                          href={`/go/${item.slug}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => {
-                            window.setTimeout(() => {
-                              refreshLinks();
-                            }, 900);
-                          }}
-                          className="inline-flex items-center gap-1.5 hover:underline underline-offset-4"
-                        >
-                          <span>{item.title}</span>
-                          <ExternalIcon className="w-3.5 h-3.5 text-[#9494A1] shrink-0" />
-                        </a>
-                      </h2>
-
-                      <p
-                        title={item.url}
-                        className="font-mono text-xs text-[#9494A1] truncate mt-1"
-                      >
-                        {item.url}
-                      </p>
-                      <p className="font-mono text-xs text-[#BDBDC7] truncate mt-0.5">
-                        /go/{item.slug}
-                      </p>
-                    </div>
-
-                    {item.note && (
-                      <p className="text-sm text-[#BDBDC7] leading-relaxed line-clamp-2 break-words">
-                        {item.note}
-                      </p>
-                    )}
-
-                    {item.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {item.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded border border-[#2A2A32] bg-[#09090B] px-2 py-0.5 font-mono text-[11px] text-[#BDBDC7]"
-                          >
-                            #{tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                <div className="lg:col-span-4 flex gap-2">
+                  <div className="flex-1 min-w-0">
+                    <label
+                      htmlFor="sort-field-select"
+                      className="block text-xs font-medium text-[#BDBDC7] mb-1"
+                    >
+                      Sort By
+                    </label>
+                    <select
+                      id="sort-field-select"
+                      value={sortField}
+                      onChange={(e) => setSortField(e.target.value as SortField)}
+                      className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 py-2 text-sm text-[#F4F4F6]"
+                    >
+                      <option value="updatedAt">Last Updated</option>
+                      <option value="createdAt">Created Date</option>
+                      <option value="clicks">Total Clicks</option>
+                      <option value="lastAccessedAt">Last Accessed</option>
+                      <option value="title">Title (A to Z)</option>
+                    </select>
                   </div>
 
-                  <div className="mt-4 pt-3.5 border-t border-[#2A2A32] space-y-3">
-                    <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#9494A1]">
-                      <span>
-                        {item.clicks} {item.clicks === 1 ? "click" : "clicks"}
-                      </span>
-                      <span>
-                        Last: {formatRelativeTimestamp(item.lastAccessedAt)}
-                      </span>
-                    </div>
+                  <div>
+                    <span className="block text-xs font-medium text-[#BDBDC7] mb-1">
+                      Order
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))
+                      }
+                      aria-label={`Toggle sort order, currently ${
+                        sortOrder === "desc" ? "descending" : "ascending"
+                      }`}
+                      className="min-w-14 min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 font-mono text-xs text-[#F4F4F6] hover:bg-[#2A2A32]"
+                    >
+                      {sortOrder === "desc" ? "DESC" : "ASC"}
+                    </button>
+                  </div>
+                </div>
+              </div>
 
-                    <div className="flex items-center gap-2 flex-wrap">
+              {allTags.length > 0 && (
+                <div className="flex items-center gap-2 flex-wrap pt-1">
+                  <span className="font-mono text-xs text-[#9494A1] mr-1">
+                    Tags:
+                  </span>
+                  {allTags.map((tag) => {
+                    const active =
+                      selectedTag?.toLowerCase() === tag.label.toLowerCase();
+                    return (
                       <button
+                        key={tag.label}
                         type="button"
+                        aria-pressed={active}
                         onClick={() =>
-                          handleCopy(
-                            shortUrl,
-                            `Copied shortlink /go/${item.slug}`,
-                            `short-${item.id}`
-                          )
+                          setSelectedTag(active ? null : tag.label)
                         }
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-2.5 font-mono text-xs text-[#F4F4F6] hover:bg-[#2A2A32]"
-                      >
-                        {shortCopied ? (
-                          <CheckIcon className="w-3.5 h-3.5 text-[#86EFAC]" />
-                        ) : (
-                          <CopyIcon className="w-3.5 h-3.5" />
-                        )}
-                        <span>/go/{item.slug.slice(0, 10)}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopy(
-                            item.url,
-                            `Copied URL for "${item.title}"`,
-                            `raw-${item.id}`
-                          )
-                        }
-                        className="inline-flex items-center justify-center gap-1.5 min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 text-xs font-medium text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#2A2A32]"
-                      >
-                        {rawCopied ? (
-                          <CheckIcon className="w-3.5 h-3.5 text-[#86EFAC]" />
-                        ) : (
-                          <CopyIcon className="w-3.5 h-3.5" />
-                        )}
-                        <span>URL</span>
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-1.5">
-                      <button
-                        type="button"
-                        disabled={isPinging}
-                        onClick={() => handlePingSingle(item.id)}
-                        aria-label={`Check HTTP status for ${item.title}`}
-                        title="Check HTTP status"
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-11 rounded-md border border-[#2A2A32] bg-[#09090B] px-2.5 text-xs text-[#BDBDC7] hover:border-[#636370] hover:text-[#F4F4F6] disabled:opacity-50"
-                      >
-                        <PulseIcon className="w-3.5 h-3.5" />
-                        <span>{isPinging ? "Pinging..." : "Ping"}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleTogglePin(item)}
-                        aria-label={
-                          item.pinned
-                            ? `Unpin ${item.title}`
-                            : `Pin ${item.title}`
-                        }
-                        aria-pressed={item.pinned}
-                        title={item.pinned ? "Unpin" : "Pin to top"}
-                        className={`inline-flex items-center justify-center min-w-11 min-h-11 rounded-md border ${
-                          item.pinned
-                            ? "border-[#F4F4F6] bg-[#F4F4F6] text-[#09090B]"
-                            : "border-[#2A2A32] bg-[#09090B] text-[#BDBDC7] hover:border-[#636370] hover:text-[#F4F4F6]"
+                        className={`inline-flex items-center gap-1 min-h-11 rounded-md px-2.5 font-mono text-xs border ${
+                          active
+                            ? "bg-[#F4F4F6] text-[#09090B] border-[#F4F4F6] font-medium"
+                            : "bg-[#09090B] text-[#BDBDC7] border-[#2A2A32] hover:border-[#636370] hover:text-[#F4F4F6]"
                         }`}
                       >
-                        <PinIcon filled={item.pinned} className="w-4 h-4" />
+                        <span>#{tag.label}</span>
+                        <span className="opacity-75">({tag.count})</span>
                       </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </nav>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingLink(item);
-                          setFormOpen(true);
-                        }}
-                        aria-label={`Edit link ${item.title}`}
-                        title="Edit"
-                        className="inline-flex items-center justify-center min-w-11 min-h-11 rounded-md border border-[#2A2A32] bg-[#09090B] text-[#BDBDC7] hover:border-[#636370] hover:text-[#F4F4F6]"
-                      >
-                        <EditIcon className="w-4 h-4" />
-                      </button>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-5">
+              <h1 className="text-xl font-semibold tracking-tight text-[#F4F4F6]">
+                Link Directory &amp; Project Bookmarks
+              </h1>
+              <div className="flex items-center gap-3">
+                <p className="font-mono text-xs text-[#9494A1]">
+                  Showing {filteredLinks.length} of {links.length}{" "}
+                  {links.length === 1 ? "link" : "links"}
+                </p>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="min-h-11 px-2.5 -my-2 rounded font-mono text-xs text-[#F4F4F6] underline underline-offset-4 hover:text-white"
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
+            </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(item)}
-                        aria-label={`Delete link ${item.title}`}
-                        title="Delete"
-                        className="inline-flex items-center justify-center min-w-11 min-h-11 rounded-md border border-[#2A2A32] bg-[#09090B] text-[#BDBDC7] hover:border-[#EF4444] hover:text-[#FCA5A5]"
-                      >
-                        <TrashIcon className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </main>
+            {loadError && (
+              <section
+                role="alert"
+                className="mb-6 rounded-lg border border-[#EF4444] bg-[#2A0E11] p-5 text-[#FCA5A5]"
+              >
+                <h2 className="text-base font-semibold text-[#F4F4F6] mb-1">
+                  Upstash Redis storage is not ready
+                </h2>
+                <p className="text-sm leading-relaxed mb-4">{loadError}</p>
+                <button
+                  type="button"
+                  onClick={refreshLinks}
+                  disabled={refreshing}
+                  className="min-h-11 rounded-md border border-[#FCA5A5] bg-[#111115] px-4 py-2 text-sm font-medium text-[#F4F4F6] hover:bg-[#18181E]"
+                >
+                  {refreshing ? "Reloading..." : "Retry"}
+                </button>
+              </section>
+            )}
+
+            {refreshing && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-5 rounded-md border border-[#2A2A32] bg-[#111115] px-4 py-3 font-mono text-xs text-[#BDBDC7]"
+              >
+                Syncing links with Upstash Redis...
+              </div>
+            )}
+
+            {!loadError && links.length === 0 ? (
+              <section className="rounded-lg border border-[#2A2A32] bg-[#111115] px-6 py-14 text-center max-w-xl mx-auto my-6">
+                <h2 className="text-lg font-semibold text-[#F4F4F6] mb-2">
+                  Your LinkedMe directory is empty
+                </h2>
+                <p className="text-sm text-[#BDBDC7] leading-relaxed mb-6">
+                  Store project repositories, server panels, database dashboards, or internal docs alongside custom /go/[slug] shortlinks in one place.
+                </p>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingLink(null);
+                      setFormOpen(true);
+                    }}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-11 rounded-md bg-[#F4F4F6] px-5 py-2.5 text-sm font-semibold text-[#09090B] hover:bg-white"
+                  >
+                    <PlusIcon className="w-4 h-4" />
+                    <span>Add First Link</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBackupOpen(true)}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-5 py-2.5 text-sm font-medium text-[#F4F4F6] hover:bg-[#2A2A32]"
+                  >
+                    <DownloadIcon className="w-4 h-4" />
+                    <span>Import JSON Backup</span>
+                  </button>
+                </div>
+              </section>
+            ) : !loadError && filteredLinks.length === 0 ? (
+              <section className="rounded-lg border border-[#2A2A32] bg-[#111115] px-6 py-12 text-center max-w-lg mx-auto my-6">
+                <h2 className="text-base font-semibold text-[#F4F4F6] mb-1.5">
+                  No links match the active filters
+                </h2>
+                <p className="text-sm text-[#BDBDC7] mb-5">
+                  Adjust your search query, category, uptime status, or selected tag.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="min-h-11 rounded-md bg-[#F4F4F6] px-4 py-2 text-sm font-semibold text-[#09090B] hover:bg-white"
+                >
+                  Reset All Filters
+                </button>
+              </section>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {filteredLinks.map((item) => {
+                  const shortUrl = `${runtimeOrigin}/go/${item.slug}`;
+                  const isPinging = pingingIds.has(item.id) || bulkPinging;
+                  const shortCopied = copiedKey === `short-${item.id}`;
+                  const rawCopied = copiedKey === `raw-${item.id}`;
+
+                  return (
+                    <article
+                      key={item.id}
+                      className={`flex flex-col justify-between rounded-lg border bg-[#111115] p-4 sm:p-5 transition-colors ${
+                        item.pinned
+                          ? "border-[#9494A1]"
+                          : "border-[#2A2A32] hover:border-[#636370]"
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-1.5">
+                            <span className="rounded border border-[#2A2A32] bg-[#18181E] px-2 py-0.5 text-xs font-medium text-[#BDBDC7]">
+                              {item.category}
+                            </span>
+                            {item.pinned && (
+                              <span className="inline-flex items-center gap-1 rounded border border-[#636370] bg-[#18181E] px-2 py-0.5 text-[11px] font-medium text-[#F4F4F6]">
+                                <PinIcon filled className="w-3 h-3" />
+                                <span>Pinned</span>
+                              </span>
+                            )}
+                          </div>
+                          <StatusBadge check={item.lastCheck} />
+                        </div>
+
+                        <div className="min-w-0">
+                          <h2 className="text-base font-semibold text-[#F4F4F6] leading-snug break-words">
+                            <a
+                              href={`/go/${item.slug}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => {
+                                window.setTimeout(() => {
+                                  refreshLinks();
+                                }, 900);
+                              }}
+                              className="inline-flex items-center gap-1.5 hover:underline underline-offset-4"
+                            >
+                              <span>{item.title}</span>
+                              <ExternalIcon className="w-3.5 h-3.5 text-[#9494A1] shrink-0" />
+                            </a>
+                          </h2>
+
+                          <p
+                            title={item.url}
+                            className="font-mono text-xs text-[#9494A1] truncate mt-1"
+                          >
+                            {item.url}
+                          </p>
+                          <p className="font-mono text-xs text-[#BDBDC7] truncate mt-0.5">
+                            /go/{item.slug}
+                          </p>
+                        </div>
+
+                        {item.note && (
+                          <p className="text-sm text-[#BDBDC7] leading-relaxed line-clamp-2 break-words">
+                            {item.note}
+                          </p>
+                        )}
+
+                        {item.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {item.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded border border-[#2A2A32] bg-[#09090B] px-2 py-0.5 font-mono text-[11px] text-[#BDBDC7]"
+                              >
+                                #{tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-4 pt-3.5 border-t border-[#2A2A32] space-y-3">
+                        <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#9494A1]">
+                          <span>
+                            {item.clicks} {item.clicks === 1 ? "click" : "clicks"}
+                          </span>
+                          <span>
+                            Last: {formatRelativeTimestamp(item.lastAccessedAt)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(
+                                shortUrl,
+                                `Copied shortlink /go/${item.slug}`,
+                                `short-${item.id}`
+                              )
+                            }
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-2.5 font-mono text-xs text-[#F4F4F6] hover:bg-[#2A2A32]"
+                          >
+                            {shortCopied ? (
+                              <CheckIcon className="w-3.5 h-3.5 text-[#86EFAC]" />
+                            ) : (
+                              <CopyIcon className="w-3.5 h-3.5" />
+                            )}
+                            <span>/go/{item.slug.slice(0, 10)}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(
+                                item.url,
+                                `Copied URL for "${item.title}"`,
+                                `raw-${item.id}`
+                              )
+                            }
+                            className="inline-flex items-center justify-center gap-1.5 min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 text-xs font-medium text-[#BDBDC7] hover:text-[#F4F4F6] hover:bg-[#2A2A32]"
+                          >
+                            {rawCopied ? (
+                              <CheckIcon className="w-3.5 h-3.5 text-[#86EFAC]" />
+                            ) : (
+                              <CopyIcon className="w-3.5 h-3.5" />
+                            )}
+                            <span>URL</span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-1.5">
+                          <button
+                            type="button"
+                            disabled={isPinging}
+                            onClick={() => handlePingSingle(item.id)}
+                            aria-label={`Check HTTP status for ${item.title}`}
+                            title="Check HTTP status"
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-11 rounded-md border border-[#2A2A32] bg-[#09090B] px-2.5 text-xs text-[#BDBDC7] hover:border-[#636370] hover:text-[#F4F4F6] disabled:opacity-50"
+                          >
+                            <PulseIcon className="w-3.5 h-3.5" />
+                            <span>{isPinging ? "Pinging..." : "Ping"}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePin(item)}
+                            aria-label={
+                              item.pinned
+                                ? `Unpin ${item.title}`
+                                : `Pin ${item.title}`
+                            }
+                            aria-pressed={item.pinned}
+                            title={item.pinned ? "Unpin" : "Pin to top"}
+                            className={`inline-flex items-center justify-center min-w-11 min-h-11 rounded-md border ${
+                              item.pinned
+                                ? "border-[#F4F4F6] bg-[#F4F4F6] text-[#09090B]"
+                                : "border-[#2A2A32] bg-[#09090B] text-[#BDBDC7] hover:border-[#636370] hover:text-[#F4F4F6]"
+                            }`}
+                          >
+                            <PinIcon filled={item.pinned} className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingLink(item);
+                              setFormOpen(true);
+                            }}
+                            aria-label={`Edit link ${item.title}`}
+                            title="Edit"
+                            className="inline-flex items-center justify-center min-w-11 min-h-11 rounded-md border border-[#2A2A32] bg-[#09090B] text-[#BDBDC7] hover:border-[#636370] hover:text-[#F4F4F6]"
+                          >
+                            <EditIcon className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(item)}
+                            aria-label={`Delete link ${item.title}`}
+                            title="Delete"
+                            className="inline-flex items-center justify-center min-w-11 min-h-11 rounded-md border border-[#2A2A32] bg-[#09090B] text-[#BDBDC7] hover:border-[#EF4444] hover:text-[#FCA5A5]"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </main>
+        </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="panel-snippets"
+          aria-labelledby="tab-snippets"
+          tabIndex={-1}
+          className="flex flex-col flex-1"
+        >
+          <SnippetsPanel
+            snippets={snippets}
+            setSnippets={setSnippets}
+            initialError={initialSnippetsError}
+            onNotify={pushToast}
+          />
+        </div>
+      )}
 
       <footer className="border-t border-[#2A2A32] bg-[#09090B] mt-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#9494A1]">

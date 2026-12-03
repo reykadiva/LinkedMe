@@ -1,6 +1,6 @@
 # LinkedMe
 
-LinkedMe is a personal link hub, project bookmark manager, and custom shortlink router (`/go/[slug]`) built with Next.js App Router, TypeScript, Tailwind CSS, and Upstash Redis. Designed for daily use by a solo developer, it combines a permanent monochrome dark interface, instant keyboard-driven search, server-side HTTP uptime monitoring, and private single-owner session authentication without public signups.
+LinkedMe is a personal link hub, project bookmark manager, daily promo snippet library, and custom shortlink router (`/go/[slug]`) built with Next.js App Router, TypeScript, Tailwind CSS, and Upstash Redis. Designed for daily use by a solo developer, it combines a permanent monochrome dark interface, instant keyboard-driven search, quick rotation of promotional text, server-side HTTP uptime monitoring, and private single-owner session authentication without public signups.
 
 ---
 
@@ -41,6 +41,8 @@ LinkedMe consolidates all three workflows into a lightweight serverless web app.
 - **Personal shortlink redirector (`/go/[slug]`)**: Redirects visitors via HTTP `307 Temporary Redirect` (`Cache-Control: no-store`), increments total clicks, and updates `lastAccessedAt`. Unknown slugs render a clean dark `404` page.
 - **Command Palette (`Ctrl+K` / `Cmd+K`)**: Instant search across titles, URLs, slugs, categories, notes, and tags with full keyboard navigation (`ArrowUp`, `ArrowDown`, `Enter`, `Escape`), plus quick actions for creating a link (`Alt+N`) and running a bulk ping.
 - **One-click copy with toast feedback**: Separate copy buttons for the `/go/[slug]` shortlink and original URL, paired with inline checkmark feedback and accessible `aria-live="polite"` toast notifications.
+- **Promo Snippets library on a tabbed dashboard**: A second dashboard tab keeps daily promotional text variations beside the link directory, stored in the isolated `linkedme:snippets` Redis namespace with a short title, category tag (`ArkPrem`, `Restock`, `Morning`, `Night`, `General`), multi-line body, total copy count, and last copied timestamp.
+- **Snippet CRUD, Bulk Add, and rotation helpers**: Create, edit, and delete snippets individually, or paste many variations at once separated by a line holding `---` and let Bulk Add split them into separate records (duplicate text is skipped automatically). Each card shows a title, category badge, tidy preview with an expandable full text, a chalk copy-recency chip that flags text copied within the last 30 minutes, and a one-click Copy button. **Copy Next** always copies the variation with the oldest copy timestamp from the active filter, and keyword plus category tag filters narrow the list.
 - **Server-side HTTP Ping & Uptime Checker**: Checks URLs individually or in bulk (bounded concurrency of 6 parallel checks, automatic `HEAD` to `GET` fallback on `405`/`501`, 8-second timeout, and SSRF protection). Reports `Online` (< 800ms), `Slow` (>= 800ms), or `Down` alongside HTTP status codes and millisecond latency.
 - **Multi-dimensional filtering & sorting**: Filter by category, pinned status, uptime status (`Online`, `Slow`, `Down`, `Unchecked`), dynamic tags, and keyword search; sort ascending or descending by last updated, created date, total clicks, last accessed time, or title.
 - **JSON Backup & Restore**: Export all links with telemetry metadata to `linkedme-backup-YYYY-MM-DD.json`, and restore via file upload or raw JSON paste in **Merge** or **Replace All** mode.
@@ -92,6 +94,8 @@ All keys live under the `linkedme:` namespace so data stays isolated if an Upsta
 | `linkedme:link:{id}` | `STRING` (JSON) | Persistent | Full JSON document (`LinkItem`) for one bookmark record. |
 | `linkedme:slug:{slug}` | `STRING` | Persistent | Unique lowercase `slug` -> `{id}` index with `O(1)` lookup. Reserved atomically via `NX`. |
 | `linkedme:ratelimit:login:{ip}` | `STRING` (Integer) | `900` seconds | Failed login counter per client IP. Expires automatically after 15 minutes or clears immediately on successful login. |
+| `linkedme:snippets:ids` | `SET` | Persistent | Set of all promo snippet UUIDs, loaded with `SMEMBERS` followed by one `MGET`. Kept separate from the link index. |
+| `linkedme:snippets:item:{id}` | `STRING` (JSON) | Persistent | Full JSON document (`SnippetItem`) for one promo snippet, including its copy counter and last copied timestamp. |
 
 ### Example `linkedme:link:{id}` Document
 
@@ -123,6 +127,22 @@ All keys live under the `linkedme:` namespace so data stays isolated if an Upsta
 - **Creating a link (`createLink`)**: Runs `SET linkedme:slug:{slug} {id} NX` first. If it returns `null`, the slug is already taken and the API returns HTTP `409 Conflict` without overwriting existing records.
 - **Updating a slug (`updateLink`)**: Atomically reserves the new slug with `SET ... NX`, writes the updated `linkedme:link:{id}` record, then deletes `linkedme:slug:{oldSlug}`.
 - **Deleting a link (`deleteLink`)**: Deletes `linkedme:link:{id}` and `linkedme:slug:{slug}` alongside `SREM linkedme:links:ids {id}`.
+- **Snippet writes stay in their own namespace**: `createSnippet`, `createSnippetsBatch`, `updateSnippet`, and `deleteSnippet` only touch `linkedme:snippets:*` keys, so adding the snippets tab never rewrites an existing link or slug record. Copy tracking (`recordSnippetCopy`) updates `copyCount` and `lastCopiedAt` without changing `updatedAt`, keeping edit recency separate from usage recency.
+
+### Example `linkedme:snippets:item:{id}` Document
+
+```json
+{
+  "id": "4b0f6a2e-93c1-4d5f-8a77-2f1d9c6be410",
+  "title": "ArkPrem invite, second wave",
+  "content": "ArkPrem slot malam ini dibuka lagi.\nKirim format lengkap, kuota 20 slot.",
+  "category": "ArkPrem",
+  "copyCount": 12,
+  "lastCopiedAt": "2026-12-03T15:02:42.424Z",
+  "createdAt": "2026-11-28T09:10:00.000Z",
+  "updatedAt": "2026-12-01T11:45:00.000Z"
+}
+```
 
 ---
 
@@ -180,7 +200,7 @@ LinkedMe/
     │   ├── globals.css              # Dark theme variables, pointer affordances, focus styles
     │   ├── icon.svg                 # Monochrome vector app icon
     │   ├── layout.tsx               # Root HTML layout (lang="en") and IBM Plex font loading
-    │   ├── page.tsx                 # Protected SSR home page loading initial links
+    │   ├── page.tsx                 # Protected SSR home page loading initial links and snippets
     │   ├── login/
     │   │   └── page.tsx             # Single-owner login page
     │   ├── go/
@@ -193,6 +213,12 @@ LinkedMe/
     │       ├── links/
     │       │   ├── route.ts         # GET all links & POST create link
     │       │   └── [id]/route.ts    # PATCH update/pin & DELETE link
+    │       ├── snippets/
+    │       │   ├── route.ts         # GET snippet list & POST create snippet
+    │       │   ├── bulk/route.ts    # POST bulk add: blocks split by a --- line
+    │       │   └── [id]/
+    │       │       ├── route.ts     # PATCH update & DELETE snippet
+    │       │       └── copy/route.ts # POST record copy count and timestamp
     │       ├── ping/
     │       │   └── route.ts         # POST single or bulk HTTP uptime checks
     │       └── backup/
@@ -203,12 +229,16 @@ LinkedMe/
     │   ├── DashboardClient.tsx      # Main link directory, filters, sorting, and quick actions
     │   ├── Icons.tsx                # 1.5px geometric inline SVG icons
     │   ├── LinkFormModal.tsx        # Create and edit link modal dialog
+    │   ├── SnippetBulkModal.tsx     # Paste many promo variations split by ---
+    │   ├── SnippetFormModal.tsx     # Create and edit promo snippet dialog
+    │   ├── SnippetsPanel.tsx        # Promo snippets tab: filters, cards, copy actions
     │   └── ToastRegion.tsx          # Accessible toast notification stack
     └── lib/
         ├── auth.ts                  # Web Crypto HMAC-SHA256 sessions and constant-time password check
         ├── ping.ts                  # Concurrent HTTP probe engine with stream cancellation
         ├── ratelimit.ts             # Upstash Redis login rate limiter
         ├── redis.ts                 # Atomic CRUD operations and Upstash Redis key helpers
+        ├── snippets.ts              # Snippet CRUD and copy tracking in the linkedme:snippets namespace
         ├── types.ts                 # Shared TypeScript interfaces and category definitions
         └── validation.ts            # Input validation, slug/tag/category normalization, SSRF guard
 ```

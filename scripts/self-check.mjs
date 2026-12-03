@@ -156,6 +156,36 @@ assert.equal(normalizeCategory(undefined), "Other");
 
 const repoRoot = process.cwd();
 const files = collectProjectFiles(repoRoot);
+
+// Every protected API route must call requireApiAuth at its boundary.
+const apiDir = path.join(repoRoot, "src", "app", "api");
+const apiRoutes = [];
+const walkRoutes = (dir) => {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkRoutes(fullPath);
+    else if (entry.name === "route.ts") apiRoutes.push(fullPath);
+  }
+};
+walkRoutes(apiDir);
+
+const PUBLIC_API_PREFIX = path.join("api", "auth") + path.sep;
+let guardedRoutes = 0;
+for (const routeFile of apiRoutes) {
+  const relative = path.relative(repoRoot, routeFile);
+  if (relative.includes(PUBLIC_API_PREFIX)) continue;
+  const source = fs.readFileSync(routeFile, "utf8");
+  assert.ok(
+    source.includes("requireApiAuth("),
+    `Protected API route is missing requireApiAuth: ${relative}`
+  );
+  guardedRoutes += 1;
+}
+assert.ok(
+  apiRoutes.some((file) => file.includes(path.join("api", "snippets", "route.ts"))),
+  "Snippet API route is missing"
+);
+
 for (const file of files) {
   const content = fs.readFileSync(file, "utf8");
   assert.equal(
@@ -166,5 +196,5 @@ for (const file of files) {
 }
 
 console.log(
-  `Self-check passed (${files.length} project files audited, HMAC + SSRF + category assertions verified).`
+  `Self-check passed (${files.length} project files audited, ${guardedRoutes} guarded API routes verified, HMAC + SSRF + category assertions verified).`
 );

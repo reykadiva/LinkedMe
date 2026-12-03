@@ -45,6 +45,33 @@ export interface ValidatedLinkInput {
   pinned: boolean;
 }
 
+export const SNIPPET_CATEGORIES = [
+  "ArkPrem",
+  "Restock",
+  "Morning",
+  "Night",
+  "General",
+] as const;
+
+export type SnippetCategory = (typeof SNIPPET_CATEGORIES)[number];
+
+export interface SnippetItem {
+  id: string;
+  title: string;
+  content: string;
+  category: SnippetCategory;
+  copyCount: number;
+  lastCopiedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ValidatedSnippetInput {
+  title: string;
+  content: string;
+  category: SnippetCategory;
+}
+
 export type SortField =
   | "updatedAt"
   | "createdAt"

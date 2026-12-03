@@ -152,3 +152,23 @@ export function LogoutIcon(props: IconProps) {
     </BaseSvg>
   );
 }
+
+export function StackIcon(props: IconProps) {
+  return (
+    <BaseSvg {...props}>
+      <path d="M3.75 12.75L10 16.25L16.25 12.75" />
+      <path d="M3.75 9L10 12.5L16.25 9" />
+      <path d="M10 3.75L16.25 7.25L10 10.75L3.75 7.25L10 3.75Z" />
+    </BaseSvg>
+  );
+}
+
+export function NextArrowIcon(props: IconProps) {
+  return (
+    <BaseSvg {...props}>
+      <path d="M3.75 10H12" />
+      <path d="M8 5.75L12.25 10L8 14.25" />
+      <path d="M16.25 5.75V14.25" />
+    </BaseSvg>
+  );
+}

@@ -110,6 +110,8 @@ export interface InvoiceLineItem {
   id: string;
   description: string;
   details: string;
+  qty: number;
+  unitPrice: number;
   amount: number;
 }
 

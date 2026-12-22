@@ -461,13 +461,33 @@ export function validateInvoiceInput(
     }
     const details =
       typeof obj.details === "string" ? obj.details.trim().slice(0, 1000) : "";
-    const amount = Number(obj.amount);
-    if (!Number.isFinite(amount) || amount < 0) {
+
+    const qty = obj.qty !== undefined && obj.qty !== null ? Number(obj.qty) : 1;
+    if (!Number.isFinite(qty) || qty <= 0) {
       return {
         ok: false,
-        error: "Line item amount must be a valid non-negative number.",
+        error: "Line item quantity must be greater than zero.",
       };
     }
+
+    const fallbackAmount =
+      obj.amount !== undefined && obj.amount !== null ? Number(obj.amount) : NaN;
+    const unitPrice =
+      obj.unitPrice !== undefined && obj.unitPrice !== null
+        ? Number(obj.unitPrice)
+        : Number.isFinite(fallbackAmount)
+          ? fallbackAmount / qty
+          : NaN;
+
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+      return {
+        ok: false,
+        error: "Line item unit price must be a valid non-negative number.",
+      };
+    }
+
+    const amount = Math.round(qty * unitPrice * 100) / 100;
+
     items.push({
       id:
         typeof obj.id === "string" && obj.id.trim()
@@ -475,6 +495,8 @@ export function validateInvoiceInput(
           : crypto.randomUUID(),
       description: description.slice(0, 240),
       details,
+      qty,
+      unitPrice,
       amount,
     });
   }

@@ -2,8 +2,10 @@
 
 import {
   formatCurrency,
+  formatQty,
   formatWhmcsDate,
   getTodayDateInput,
+  normalizeLineItem,
 } from "@/lib/invoice-utils";
 import type { InvoiceItem, InvoiceSettings, InvoiceStatus } from "@/lib/types";
 import { ArchieLogo } from "./ArchieLogo";
@@ -36,7 +38,6 @@ export function InvoicePaperPreview({
   const words = settings.issuerName.trim().toUpperCase().split(/\s+/);
   const firstWord = words[0] || "ARCHIE";
   const restWords = words.slice(1).join(" ");
-  const isPaidBalance = invoice.balance <= 0 && invoice.status !== "UNPAID";
   const generatedDate = formatWhmcsDate(getTodayDateInput());
 
   return (
@@ -134,53 +135,77 @@ export function InvoicePaperPreview({
                 <th className="px-3.5 py-2.5 text-xs font-semibold text-[#18181B]">
                   Description
                 </th>
-                <th className="px-3.5 py-2.5 text-xs font-semibold text-[#18181B] text-right w-36">
+                <th className="px-2.5 py-2.5 text-xs font-semibold text-[#18181B] text-right w-16">
+                  Qty
+                </th>
+                <th className="px-3 py-2.5 text-xs font-semibold text-[#18181B] text-right w-28">
+                  Unit Price
+                </th>
+                <th className="px-3.5 py-2.5 text-xs font-semibold text-[#18181B] text-right w-32">
                   Total
                 </th>
               </tr>
             </thead>
             <tbody>
-              {invoice.items.map((item) => (
-                <tr
-                  key={item.id}
-                  className="border-b border-[#E4E4E7] align-top"
-                >
-                  <td className="px-3.5 py-3">
-                    <div className="text-xs font-semibold text-[#18181B]">
-                      {item.description || "Untitled item"}
-                    </div>
-                    {item.details && (
-                      <div className="text-[11px] text-[#52525B] whitespace-pre-line leading-relaxed mt-1">
-                        {item.details}
+              {invoice.items.map((rawItem) => {
+                const item = normalizeLineItem(rawItem);
+                return (
+                  <tr
+                    key={item.id}
+                    className="border-b border-[#E4E4E7] align-top"
+                  >
+                    <td className="px-3.5 py-3">
+                      <div className="text-xs font-semibold text-[#18181B]">
+                        {item.description || "Untitled item"}
                       </div>
-                    )}
-                  </td>
-                  <td className="px-3.5 py-3 text-xs font-medium text-[#18181B] text-right whitespace-nowrap">
-                    {formatCurrency(item.amount, settings.currencyFormat)}
-                  </td>
-                </tr>
-              ))}
+                      {item.details && (
+                        <div className="text-[11px] text-[#52525B] whitespace-pre-line leading-relaxed mt-1">
+                          {item.details}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-2.5 py-3 text-xs text-[#18181B] text-right whitespace-nowrap tabular-nums">
+                      {formatQty(item.qty)}
+                    </td>
+                    <td className="px-3 py-3 text-xs text-[#52525B] text-right whitespace-nowrap tabular-nums">
+                      {formatCurrency(item.unitPrice, settings.currencyFormat)}
+                    </td>
+                    <td className="px-3.5 py-3 text-xs font-medium text-[#18181B] text-right whitespace-nowrap tabular-nums">
+                      {formatCurrency(item.amount, settings.currencyFormat)}
+                    </td>
+                  </tr>
+                );
+              })}
               <tr className="border-b border-[#E4E4E7]">
-                <td className="px-3.5 py-2 text-xs text-[#52525B] text-right">
+                <td
+                  colSpan={3}
+                  className="px-3.5 py-2 text-xs text-[#52525B] text-right"
+                >
                   Sub Total:
                 </td>
-                <td className="px-3.5 py-2 text-xs font-medium text-[#18181B] text-right whitespace-nowrap">
+                <td className="px-3.5 py-2 text-xs font-medium text-[#18181B] text-right whitespace-nowrap tabular-nums">
                   {formatCurrency(invoice.subTotal, settings.currencyFormat)}
                 </td>
               </tr>
               <tr className="border-b border-[#E4E4E7]">
-                <td className="px-3.5 py-2 text-xs text-[#52525B] text-right">
+                <td
+                  colSpan={3}
+                  className="px-3.5 py-2 text-xs text-[#52525B] text-right"
+                >
                   Credit:
                 </td>
-                <td className="px-3.5 py-2 text-xs font-medium text-[#18181B] text-right whitespace-nowrap">
+                <td className="px-3.5 py-2 text-xs font-medium text-[#18181B] text-right whitespace-nowrap tabular-nums">
                   {formatCurrency(invoice.credit, settings.currencyFormat)}
                 </td>
               </tr>
               <tr className="bg-[#F4F4F5]">
-                <td className="px-3.5 py-2.5 text-xs font-bold text-[#18181B] text-right">
+                <td
+                  colSpan={3}
+                  className="px-3.5 py-2.5 text-xs font-bold text-[#18181B] text-right"
+                >
                   Total:
                 </td>
-                <td className="px-3.5 py-2.5 text-xs font-bold text-[#18181B] text-right whitespace-nowrap">
+                <td className="px-3.5 py-2.5 text-xs font-bold text-[#18181B] text-right whitespace-nowrap tabular-nums">
                   {formatCurrency(invoice.total, settings.currencyFormat)}
                 </td>
               </tr>
@@ -189,7 +214,7 @@ export function InvoicePaperPreview({
         </div>
 
         {/* Transactions Section */}
-        <div className="mt-7">
+        <div className="mt-7 mb-8">
           <h3 className="text-sm font-bold text-[#18181B] mb-2.5">
             Transactions
           </h3>
@@ -245,26 +270,10 @@ export function InvoicePaperPreview({
               </tbody>
             </table>
           </div>
-
-          {/* Balance Pill */}
-          <div className="mt-4 flex justify-end">
-            <div
-              className={`inline-flex items-center gap-2 rounded px-4 py-2 text-xs font-bold border ${
-                isPaidBalance
-                  ? "bg-[#DCFCE7] border-[#86EFAC] text-[#166534]"
-                  : "bg-[#FEE2E2] border-[#FCA5A5] text-[#991B1B]"
-              }`}
-            >
-              <span>Balance:</span>
-              <span>
-                {formatCurrency(invoice.balance, settings.currencyFormat)}
-              </span>
-            </div>
-          </div>
         </div>
 
         {/* Footer */}
-        <div className="mt-auto pt-12 text-center text-[11px] text-[#71717A] space-y-1">
+        <div className="mt-auto pt-10 text-center text-[11px] text-[#71717A] space-y-1">
           <p>PDF Generated on {generatedDate}</p>
           {settings.issuerSubtitle && <p>{settings.issuerSubtitle}</p>}
         </div>

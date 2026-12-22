@@ -107,8 +107,43 @@ export function addDaysDateInput(dateStr: string, days: number): string {
   return `${year}-${month}-${day}`;
 }
 
+export function formatQty(qty: number): string {
+  const safe = Number.isFinite(qty) && qty > 0 ? qty : 1;
+  if (Number.isInteger(safe)) return String(safe);
+  return String(Number(safe.toFixed(4)));
+}
+
+export function normalizeLineItem(
+  item: Partial<InvoiceLineItem> & { amount?: number }
+): InvoiceLineItem {
+  const rawQty = Number(item.qty);
+  const qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 1;
+  const rawAmount = Number(item.amount);
+  const fallbackAmount =
+    Number.isFinite(rawAmount) && rawAmount >= 0 ? rawAmount : 0;
+  const rawUnitPrice =
+    item.unitPrice !== undefined && item.unitPrice !== null
+      ? Number(item.unitPrice)
+      : fallbackAmount / qty;
+  const unitPrice =
+    Number.isFinite(rawUnitPrice) && rawUnitPrice >= 0 ? rawUnitPrice : 0;
+  const amount = Math.round(qty * unitPrice * 100) / 100;
+
+  return {
+    id: typeof item.id === "string" && item.id ? item.id : crypto.randomUUID(),
+    description: typeof item.description === "string" ? item.description : "",
+    details: typeof item.details === "string" ? item.details : "",
+    qty,
+    unitPrice,
+    amount,
+  };
+}
+
 export function computeInvoiceTotalsAndStatus(input: {
-  items: Pick<InvoiceLineItem, "amount">[];
+  items: Array<
+    Pick<InvoiceLineItem, "amount"> &
+      Partial<Pick<InvoiceLineItem, "qty" | "unitPrice">>
+  >;
   credit: number;
   transactions: Pick<InvoiceTransaction, "amount">[];
   manualCancelled: boolean;
@@ -119,10 +154,19 @@ export function computeInvoiceTotalsAndStatus(input: {
   balance: number;
   status: InvoiceStatus;
 } {
-  const subTotal = input.items.reduce(
-    (sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0),
-    0
-  );
+  const subTotal = input.items.reduce((sum, item) => {
+    if (
+      typeof item.qty === "number" &&
+      Number.isFinite(item.qty) &&
+      item.qty > 0 &&
+      typeof item.unitPrice === "number" &&
+      Number.isFinite(item.unitPrice) &&
+      item.unitPrice >= 0
+    ) {
+      return sum + Math.round(item.qty * item.unitPrice * 100) / 100;
+    }
+    return sum + (Number.isFinite(item.amount) ? item.amount : 0);
+  }, 0);
   const safeCredit =
     Number.isFinite(input.credit) && input.credit > 0 ? input.credit : 0;
   const total = Math.max(0, subTotal - safeCredit);

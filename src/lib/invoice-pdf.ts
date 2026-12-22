@@ -1,8 +1,10 @@
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import {
   formatCurrency,
+  formatQty,
   formatWhmcsDate,
   getTodayDateInput,
+  normalizeLineItem,
 } from "./invoice-utils";
 import type { InvoiceItem, InvoiceSettings, InvoiceStatus } from "./types";
 
@@ -354,11 +356,19 @@ export async function generateInvoicePdfBytes(
     }
   }
 
-  // Line Items Table
+  // Line Items Table (4 columns: Description | Qty | Unit Price | Total)
   cursorY -= 24;
-  const totalColWidth = 115;
-  const descColWidth = CONTENT_WIDTH - totalColWidth;
+  const qtyColWidth = 46;
+  const unitColWidth = 98;
+  const totalColWidth = 102;
+  const descColWidth =
+    CONTENT_WIDTH - qtyColWidth - unitColWidth - totalColWidth;
   const rowPadX = 10;
+
+  const qtyRightX = MARGIN_X + descColWidth + qtyColWidth - rowPadX;
+  const unitRightX =
+    MARGIN_X + descColWidth + qtyColWidth + unitColWidth - rowPadX;
+  const totalRightX = A4_WIDTH - MARGIN_X - rowPadX;
 
   // Table header
   const tableHeaderH = 24;
@@ -378,25 +388,36 @@ export async function generateInvoicePdfBytes(
     font: fontBold,
     color: C_INK,
   });
+  drawRightText(page, "Qty", qtyRightX, cursorY - 15.5, fontBold, 9, C_INK);
   drawRightText(
     page,
-    "Total",
-    A4_WIDTH - MARGIN_X - rowPadX,
+    "Unit Price",
+    unitRightX,
     cursorY - 15.5,
     fontBold,
     9,
     C_INK
   );
+  drawRightText(page, "Total", totalRightX, cursorY - 15.5, fontBold, 9, C_INK);
   cursorY -= tableHeaderH;
 
-  for (const item of invoice.items) {
-    const titleLines = wrapText(item.description, fontBold, 9.5, descColWidth - rowPadX * 2);
+  for (const rawItem of invoice.items) {
+    const item = normalizeLineItem(rawItem);
+    const titleLines = wrapText(
+      item.description || "Untitled item",
+      fontBold,
+      9.2,
+      descColWidth - rowPadX * 2
+    );
     const detailLines = item.details
-      ? wrapText(item.details, fontRegular, 8.2, descColWidth - rowPadX * 2)
+      ? wrapText(item.details, fontRegular, 8, descColWidth - rowPadX * 2)
       : [];
 
     const lineCount = titleLines.length + detailLines.length;
-    const rowH = Math.max(28, 14 + titleLines.length * 13 + detailLines.length * 11.5);
+    const rowH = Math.max(
+      28,
+      14 + titleLines.length * 13 + detailLines.length * 11.5
+    );
 
     page.drawRectangle({
       x: MARGIN_X,
@@ -413,7 +434,7 @@ export async function generateInvoicePdfBytes(
         page.drawText(line, {
           x: MARGIN_X + rowPadX,
           y: textY,
-          size: 9.5,
+          size: 9.2,
           font: fontBold,
           color: C_INK,
         });
@@ -426,7 +447,7 @@ export async function generateInvoicePdfBytes(
         page.drawText(line, {
           x: MARGIN_X + rowPadX,
           y: textY,
-          size: 8.2,
+          size: 8,
           font: fontRegular,
           color: C_MUTED,
         });
@@ -437,11 +458,29 @@ export async function generateInvoicePdfBytes(
     if (lineCount > 0) {
       drawRightText(
         page,
-        formatCurrency(item.amount, settings.currencyFormat),
-        A4_WIDTH - MARGIN_X - rowPadX,
+        formatQty(item.qty),
+        qtyRightX,
         cursorY - 15,
         fontRegular,
-        9.5,
+        9,
+        C_INK
+      );
+      drawRightText(
+        page,
+        formatCurrency(item.unitPrice, settings.currencyFormat),
+        unitRightX,
+        cursorY - 15,
+        fontRegular,
+        9,
+        C_MUTED
+      );
+      drawRightText(
+        page,
+        formatCurrency(item.amount, settings.currencyFormat),
+        totalRightX,
+        cursorY - 15,
+        fontRegular,
+        9.2,
         C_INK
       );
     }
@@ -615,40 +654,6 @@ export async function generateInvoicePdfBytes(
       cursorY -= txH;
     }
   }
-
-  // Balance Pill Box at bottom right
-  cursorY -= 16;
-  const balanceText = `Balance: ${formatCurrency(invoice.balance, settings.currencyFormat)}`;
-  const pillW = Math.max(126, fontBold.widthOfTextAtSize(balanceText, 10) + 26);
-  const pillH = 26;
-  const isPaidPill = invoice.balance <= 0 && invoice.status !== "UNPAID";
-  const pillBg = isPaidPill
-    ? rgb(0.863, 0.988, 0.906) // #DCFCE7
-    : rgb(0.996, 0.886, 0.886); // #FEE2E2
-  const pillBorder = isPaidPill
-    ? rgb(0.525, 0.937, 0.675) // #86EFAC
-    : rgb(0.988, 0.647, 0.647); // #FCA5A5
-  const pillInk = isPaidPill
-    ? rgb(0.086, 0.396, 0.204) // #166534
-    : rgb(0.6, 0.106, 0.106); // #991B1B
-
-  page.drawRectangle({
-    x: A4_WIDTH - MARGIN_X - pillW,
-    y: cursorY - pillH,
-    width: pillW,
-    height: pillH,
-    color: pillBg,
-    borderColor: pillBorder,
-    borderWidth: 0.75,
-  });
-  const textW = fontBold.widthOfTextAtSize(balanceText, 10);
-  page.drawText(balanceText, {
-    x: A4_WIDTH - MARGIN_X - pillW + (pillW - textW) / 2,
-    y: cursorY - 16.5,
-    size: 10,
-    font: fontBold,
-    color: pillInk,
-  });
 
   // Footer
   const genText = `PDF Generated on ${formatWhmcsDate(getTodayDateInput())}`;

@@ -7,6 +7,7 @@ import {
   computeInvoiceTotalsAndStatus,
   formatCurrency,
   getTodayDateInput,
+  normalizeLineItem,
   PAYMENT_GATEWAY_PRESETS,
 } from "@/lib/invoice-utils";
 import {
@@ -93,6 +94,8 @@ function buildNewDraft(nextNumber: string): DraftInvoice {
         id: crypto.randomUUID(),
         description: "",
         details: "",
+        qty: 1,
+        unitPrice: 0,
         amount: 0,
       },
     ],
@@ -111,7 +114,7 @@ function draftFromInvoice(inv: InvoiceItem): DraftInvoice {
     clientId: inv.clientId,
     clientName: inv.clientName,
     clientAddress: inv.clientAddress,
-    items: inv.items.map((item) => ({ ...item })),
+    items: inv.items.map((item) => normalizeLineItem(item)),
     credit: inv.credit,
     transactions: inv.transactions.map((tx) => ({ ...tx })),
   };
@@ -274,12 +277,18 @@ export function InvoicesPanel({
       clientId: draft.clientId,
       clientName: draft.clientName.trim(),
       clientAddress: draft.clientAddress.trim(),
-      items: draft.items.map((item) => ({
-        id: item.id,
-        description: item.description.trim(),
-        details: item.details.trim(),
-        amount: Number(item.amount) || 0,
-      })),
+      items: draft.items.map((item) => {
+        const qty = Number(item.qty) > 0 ? Number(item.qty) : 1;
+        const unitPrice = Number(item.unitPrice) >= 0 ? Number(item.unitPrice) : 0;
+        return {
+          id: item.id,
+          description: item.description.trim(),
+          details: item.details.trim(),
+          qty,
+          unitPrice,
+          amount: Math.round(qty * unitPrice * 100) / 100,
+        };
+      }),
       credit: Number(draft.credit) || 0,
       transactions: draft.transactions.map((tx) => ({
         id: tx.id,
@@ -1005,112 +1014,195 @@ export function InvoicesPanel({
                 {/* Section 3: Line Items */}
                 <div className="rounded-md border border-[#2A2A32] bg-[#09090B] p-3.5 space-y-3">
                   <h3 className="text-xs font-semibold text-[#F4F4F6]">
-                    Line Items (Description | Total)
+                    Line Items (Description | Qty | Unit Price | Total)
                   </h3>
 
                   <div className="space-y-3">
-                    {draft.items.map((item, idx) => (
-                      <div
-                        key={item.id}
-                        className="rounded-md border border-[#2A2A32] bg-[#111115] p-3 space-y-2"
-                      >
-                        <div className="flex items-start gap-2">
-                          <input
-                            type="text"
-                            aria-label={`Item ${idx + 1} description`}
-                            value={item.description}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                items: prev.items.map((it) =>
-                                  it.id === item.id
-                                    ? { ...it, description: e.target.value }
-                                    : it
-                                ),
-                              }))
-                            }
-                            placeholder="Service or product description"
-                            className="flex-1 min-h-10 rounded-md border border-[#636370] bg-[#18181E] px-2.5 py-1.5 text-xs text-[#F4F4F6] placeholder:text-[#9494A1]"
-                          />
-                          <input
-                            type="number"
-                            min={0}
-                            step="any"
-                            aria-label={`Item ${idx + 1} amount`}
-                            value={item.amount}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                items: prev.items.map((it) =>
-                                  it.id === item.id
-                                    ? {
+                    {draft.items.map((item, idx) => {
+                      const lineTotal =
+                        Math.round(
+                          (item.qty > 0 ? item.qty : 0) *
+                            (item.unitPrice >= 0 ? item.unitPrice : 0) *
+                            100
+                        ) / 100;
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-md border border-[#2A2A32] bg-[#111115] p-3 space-y-2.5"
+                        >
+                          <div>
+                            <label
+                              htmlFor={`item-desc-${item.id}`}
+                              className="block text-[11px] text-[#9494A1] mb-1"
+                            >
+                              Description
+                            </label>
+                            <input
+                              id={`item-desc-${item.id}`}
+                              type="text"
+                              value={item.description}
+                              onChange={(e) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  items: prev.items.map((it) =>
+                                    it.id === item.id
+                                      ? { ...it, description: e.target.value }
+                                      : it
+                                  ),
+                                }))
+                              }
+                              placeholder="Service or product description"
+                              className="w-full min-h-10 rounded-md border border-[#636370] bg-[#18181E] px-2.5 py-1.5 text-xs text-[#F4F4F6] placeholder:text-[#9494A1]"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-12 gap-2 items-end">
+                            <div className="col-span-4 sm:col-span-3">
+                              <label
+                                htmlFor={`item-qty-${item.id}`}
+                                className="block text-[11px] text-[#9494A1] mb-1"
+                              >
+                                Qty
+                              </label>
+                              <input
+                                id={`item-qty-${item.id}`}
+                                type="number"
+                                min={0.01}
+                                step="any"
+                                value={item.qty}
+                                onChange={(e) => {
+                                  const nextQty = Number(e.target.value);
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    items: prev.items.map((it) => {
+                                      if (it.id !== item.id) return it;
+                                      const safeQty =
+                                        Number.isFinite(nextQty) && nextQty > 0
+                                          ? nextQty
+                                          : 0;
+                                      return {
                                         ...it,
-                                        amount: Number(e.target.value) || 0,
-                                      }
+                                        qty: safeQty,
+                                        amount:
+                                          Math.round(
+                                            safeQty * it.unitPrice * 100
+                                          ) / 100,
+                                      };
+                                    }),
+                                  }));
+                                }}
+                                className="w-full min-h-10 rounded-md border border-[#636370] bg-[#18181E] px-2.5 py-1.5 font-mono text-xs text-[#F4F4F6] text-right"
+                              />
+                            </div>
+
+                            <div className="col-span-8 sm:col-span-5">
+                              <label
+                                htmlFor={`item-price-${item.id}`}
+                                className="block text-[11px] text-[#9494A1] mb-1"
+                              >
+                                Unit Price
+                              </label>
+                              <input
+                                id={`item-price-${item.id}`}
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={item.unitPrice}
+                                onChange={(e) => {
+                                  const nextPrice = Number(e.target.value);
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    items: prev.items.map((it) => {
+                                      if (it.id !== item.id) return it;
+                                      const safePrice =
+                                        Number.isFinite(nextPrice) &&
+                                        nextPrice >= 0
+                                          ? nextPrice
+                                          : 0;
+                                      return {
+                                        ...it,
+                                        unitPrice: safePrice,
+                                        amount:
+                                          Math.round(it.qty * safePrice * 100) /
+                                          100,
+                                      };
+                                    }),
+                                  }));
+                                }}
+                                className="w-full min-h-10 rounded-md border border-[#636370] bg-[#18181E] px-2.5 py-1.5 font-mono text-xs text-[#F4F4F6] text-right"
+                              />
+                            </div>
+
+                            <div className="col-span-12 sm:col-span-4 rounded-md border border-[#2A2A32] bg-[#09090B] px-2.5 py-1.5 min-h-10 flex items-center justify-between sm:block sm:text-right">
+                              <span className="block text-[10px] text-[#9494A1]">
+                                Line Total
+                              </span>
+                              <span className="font-mono text-xs font-medium text-[#F4F4F6]">
+                                {formatCurrency(
+                                  lineTotal,
+                                  settings.currencyFormat
+                                )}
+                              </span>
+                            </div>
+                          </div>
+
+                          <textarea
+                            rows={2}
+                            aria-label={`Item ${idx + 1} details`}
+                            value={item.details}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                items: prev.items.map((it) =>
+                                  it.id === item.id
+                                    ? { ...it, details: e.target.value }
                                     : it
                                 ),
                               }))
                             }
-                            className="w-28 min-h-10 rounded-md border border-[#636370] bg-[#18181E] px-2.5 py-1.5 font-mono text-xs text-[#F4F4F6] text-right"
+                            placeholder="Optional specs or billing period notes"
+                            className="w-full rounded-md border border-[#2A2A32] bg-[#18181E] px-2.5 py-1.5 text-xs text-[#BDBDC7] placeholder:text-[#9494A1]"
                           />
-                        </div>
 
-                        <textarea
-                          rows={2}
-                          aria-label={`Item ${idx + 1} details`}
-                          value={item.details}
-                          onChange={(e) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              items: prev.items.map((it) =>
-                                it.id === item.id
-                                  ? { ...it, details: e.target.value }
-                                  : it
-                              ),
-                            }))
-                          }
-                          placeholder="Optional specs or billing period notes"
-                          className="w-full rounded-md border border-[#2A2A32] bg-[#18181E] px-2.5 py-1.5 text-xs text-[#BDBDC7] placeholder:text-[#9494A1]"
-                        />
-
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => moveItem(idx, -1)}
-                            aria-label={`Move item ${idx + 1} up`}
-                            className="inline-flex items-center justify-center min-w-8 min-h-8 rounded border border-[#2A2A32] bg-[#18181E] text-[#BDBDC7] hover:text-[#F4F4F6] disabled:opacity-40"
-                          >
-                            <ChevronUpIcon className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === draft.items.length - 1}
-                            onClick={() => moveItem(idx, 1)}
-                            aria-label={`Move item ${idx + 1} down`}
-                            className="inline-flex items-center justify-center min-w-8 min-h-8 rounded border border-[#2A2A32] bg-[#18181E] text-[#BDBDC7] hover:text-[#F4F4F6] disabled:opacity-40"
-                          >
-                            <ChevronDownIcon className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={draft.items.length <= 1}
-                            onClick={() =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                items: prev.items.filter(
-                                  (it) => it.id !== item.id
-                                ),
-                              }))
-                            }
-                            aria-label={`Remove item ${idx + 1}`}
-                            className="inline-flex items-center justify-center min-w-8 min-h-8 rounded border border-[#2A2A32] bg-[#18181E] text-[#FCA5A5] hover:border-[#EF4444] disabled:opacity-40"
-                          >
-                            <TrashIcon className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveItem(idx, -1)}
+                              aria-label={`Move item ${idx + 1} up`}
+                              className="inline-flex items-center justify-center min-w-8 min-h-8 rounded border border-[#2A2A32] bg-[#18181E] text-[#BDBDC7] hover:text-[#F4F4F6] disabled:opacity-40"
+                            >
+                              <ChevronUpIcon className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === draft.items.length - 1}
+                              onClick={() => moveItem(idx, 1)}
+                              aria-label={`Move item ${idx + 1} down`}
+                              className="inline-flex items-center justify-center min-w-8 min-h-8 rounded border border-[#2A2A32] bg-[#18181E] text-[#BDBDC7] hover:text-[#F4F4F6] disabled:opacity-40"
+                            >
+                              <ChevronDownIcon className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={draft.items.length <= 1}
+                              onClick={() =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  items: prev.items.filter(
+                                    (it) => it.id !== item.id
+                                  ),
+                                }))
+                              }
+                              aria-label={`Remove item ${idx + 1}`}
+                              className="inline-flex items-center justify-center min-w-8 min-h-8 rounded border border-[#2A2A32] bg-[#18181E] text-[#FCA5A5] hover:border-[#EF4444] disabled:opacity-40"
+                            >
+                              <TrashIcon className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <button
@@ -1124,6 +1216,8 @@ export function InvoicesPanel({
                             id: crypto.randomUUID(),
                             description: "",
                             details: "",
+                            qty: 1,
+                            unitPrice: 0,
                             amount: 0,
                           },
                         ],

@@ -3,6 +3,7 @@ import {
   computeInvoiceTotalsAndStatus,
   DEFAULT_INVOICE_SETTINGS,
   getTodayDateInput,
+  normalizeLineItem,
 } from "./invoice-utils";
 import { AppStorageError, getStore } from "./redis";
 import type {
@@ -26,7 +27,9 @@ export const INVOICE_KEYS = {
 } as const;
 
 function normalizeStoredInvoice(raw: InvoiceItem): InvoiceItem {
-  const items = Array.isArray(raw.items) ? raw.items : [];
+  const items = Array.isArray(raw.items)
+    ? raw.items.map((item) => normalizeLineItem(item))
+    : [];
   const transactions = Array.isArray(raw.transactions) ? raw.transactions : [];
   const credit =
     typeof raw.credit === "number" && Number.isFinite(raw.credit) && raw.credit > 0

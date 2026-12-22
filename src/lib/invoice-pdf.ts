@@ -133,34 +133,38 @@ export async function generateInvoicePdfBytes(
     color: C_WHITE,
   });
 
-  // Top-right diagonal status ribbon (top-down SVG coordinates anchored at top-left (0, A4_HEIGHT))
-  const ribbonColor = getRibbonColor(invoice.status);
-  const outerOffset = 108;
-  const innerOffset = 72;
-  const ribbonSvgPath = [
-    `M ${(A4_WIDTH - outerOffset).toFixed(2)} 0`,
-    `L ${(A4_WIDTH - innerOffset).toFixed(2)} 0`,
-    `L ${A4_WIDTH.toFixed(2)} ${innerOffset.toFixed(2)}`,
-    `L ${A4_WIDTH.toFixed(2)} ${outerOffset.toFixed(2)}`,
-    "Z",
-  ].join(" ");
-  page.drawSvgPath(ribbonSvgPath, { x: 0, y: A4_HEIGHT, color: ribbonColor });
+  const showRibbon = invoice.showStatusRibbon !== false;
 
-  const statusText = invoice.status;
-  const statusSize = statusText.length > 7 ? 8.2 : 9.5;
-  const statusWidth = fontBold.widthOfTextAtSize(statusText, statusSize);
-  const midDiag = (outerOffset + innerOffset) / 2;
-  const centerX = A4_WIDTH - midDiag / 2;
-  const centerY = A4_HEIGHT - midDiag / 2;
-  const rad = -Math.PI / 4;
-  page.drawText(statusText, {
-    x: centerX - (statusWidth / 2) * Math.cos(rad) - 2.5,
-    y: centerY - (statusWidth / 2) * Math.sin(rad) - 2.5,
-    size: statusSize,
-    font: fontBold,
-    color: C_WHITE,
-    rotate: degrees(-45),
-  });
+  // Top-right diagonal status ribbon (top-down SVG coordinates anchored at top-left (0, A4_HEIGHT))
+  if (showRibbon) {
+    const ribbonColor = getRibbonColor(invoice.status);
+    const outerOffset = 108;
+    const innerOffset = 72;
+    const ribbonSvgPath = [
+      `M ${(A4_WIDTH - outerOffset).toFixed(2)} 0`,
+      `L ${(A4_WIDTH - innerOffset).toFixed(2)} 0`,
+      `L ${A4_WIDTH.toFixed(2)} ${innerOffset.toFixed(2)}`,
+      `L ${A4_WIDTH.toFixed(2)} ${outerOffset.toFixed(2)}`,
+      "Z",
+    ].join(" ");
+    page.drawSvgPath(ribbonSvgPath, { x: 0, y: A4_HEIGHT, color: ribbonColor });
+
+    const statusText = invoice.status;
+    const statusSize = statusText.length > 7 ? 8.2 : 9.5;
+    const statusWidth = fontBold.widthOfTextAtSize(statusText, statusSize);
+    const midDiag = (outerOffset + innerOffset) / 2;
+    const centerX = A4_WIDTH - midDiag / 2;
+    const centerY = A4_HEIGHT - midDiag / 2;
+    const rad = -Math.PI / 4;
+    page.drawText(statusText, {
+      x: centerX - (statusWidth / 2) * Math.cos(rad) - 2.5,
+      y: centerY - (statusWidth / 2) * Math.sin(rad) - 2.5,
+      size: statusSize,
+      font: fontBold,
+      color: C_WHITE,
+      rotate: degrees(-45),
+    });
+  }
 
   // Header Left: Logo + Wordmark + Subtitle
   const headerTopY = A4_HEIGHT - 48;
@@ -244,8 +248,8 @@ export async function generateInvoicePdfBytes(
     });
   }
 
-  // Header Right: INVOICE #number + dates (shifted slightly left of ribbon)
-  const rightColX = A4_WIDTH - MARGIN_X - 24;
+  // Header Right: INVOICE #number + dates (shifted slightly left of ribbon when shown)
+  const rightColX = A4_WIDTH - MARGIN_X - (showRibbon ? 24 : 0);
   drawRightText(
     page,
     `INVOICE #${invoice.number}`,

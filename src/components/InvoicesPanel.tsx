@@ -54,6 +54,7 @@ interface DraftInvoice {
   id: string | null;
   number: string;
   manualCancelled: boolean;
+  showStatusRibbon: boolean;
   invoiceDate: string;
   dueDate: string;
   clientId: string | null;
@@ -84,6 +85,7 @@ function buildNewDraft(nextNumber: string): DraftInvoice {
     id: null,
     number: nextNumber,
     manualCancelled: false,
+    showStatusRibbon: true,
     invoiceDate: today,
     dueDate: addDaysDateInput(today, 14),
     clientId: null,
@@ -109,6 +111,7 @@ function draftFromInvoice(inv: InvoiceItem): DraftInvoice {
     id: inv.id,
     number: inv.number,
     manualCancelled: inv.manualCancelled,
+    showStatusRibbon: inv.showStatusRibbon !== false,
     invoiceDate: inv.invoiceDate,
     dueDate: inv.dueDate,
     clientId: inv.clientId,
@@ -185,6 +188,7 @@ export function InvoicesPanel({
       number: draft.number || nextInvoiceNumber,
       status: computedDraft.status,
       manualCancelled: draft.manualCancelled,
+      showStatusRibbon: draft.showStatusRibbon,
       invoiceDate: draft.invoiceDate,
       dueDate: draft.dueDate,
       clientId: draft.clientId,
@@ -272,6 +276,7 @@ export function InvoicesPanel({
     const payload = {
       number: draft.number.trim() || undefined,
       manualCancelled: draft.manualCancelled,
+      showStatusRibbon: draft.showStatusRibbon,
       invoiceDate: draft.invoiceDate,
       dueDate: draft.dueDate,
       clientId: draft.clientId,
@@ -821,11 +826,11 @@ export function InvoicesPanel({
 
                 {/* Section 1: Invoice Info */}
                 <div className="rounded-md border border-[#2A2A32] bg-[#09090B] p-3.5 space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold text-[#F4F4F6]">
                       Invoice Info
                     </h3>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-3">
                       <span
                         className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${getStatusBadgeClass(
                           computedDraft.status
@@ -833,6 +838,20 @@ export function InvoicesPanel({
                       >
                         {computedDraft.status}
                       </span>
+                      <label className="inline-flex items-center gap-1.5 text-xs text-[#BDBDC7]">
+                        <input
+                          type="checkbox"
+                          checked={draft.showStatusRibbon}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              showStatusRibbon: e.target.checked,
+                            }))
+                          }
+                          className="rounded border-[#636370]"
+                        />
+                        <span>Show Status Ribbon</span>
+                      </label>
                       <label className="inline-flex items-center gap-1.5 text-xs text-[#BDBDC7]">
                         <input
                           type="checkbox"

@@ -381,6 +381,7 @@ const DATE_YYYY_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
 export interface ValidatedInvoiceInput {
   number?: string;
   manualCancelled: boolean;
+  showStatusRibbon: boolean;
   invoiceDate: string;
   dueDate: string;
   clientId: string | null;
@@ -556,6 +557,7 @@ export function validateInvoiceInput(
     data: {
       number,
       manualCancelled: Boolean(record.manualCancelled),
+      showStatusRibbon: record.showStatusRibbon !== false,
       invoiceDate,
       dueDate,
       clientId,

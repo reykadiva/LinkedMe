@@ -128,6 +128,7 @@ export interface InvoiceItem {
   number: string;
   status: InvoiceStatus;
   manualCancelled: boolean;
+  showStatusRibbon: boolean;
   invoiceDate: string;
   dueDate: string;
   clientId: string | null;

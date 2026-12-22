@@ -52,18 +52,20 @@ export function InvoicePaperPreview({
       }}
     >
       {/* Diagonal Corner Status Ribbon */}
-      <div
-        className="invoice-print-exact pointer-events-none absolute top-0 right-0 w-36 h-36 overflow-hidden"
-        aria-label={`Invoice status: ${invoice.status}`}
-      >
+      {invoice.showStatusRibbon !== false && (
         <div
-          className={`invoice-print-exact absolute top-[26px] -right-[38px] w-44 py-1.5 text-center text-xs font-bold tracking-wider uppercase rotate-45 shadow-sm ${getRibbonStyle(
-            invoice.status
-          )}`}
+          className="invoice-print-exact pointer-events-none absolute top-0 right-0 w-36 h-36 overflow-hidden"
+          aria-label={`Invoice status: ${invoice.status}`}
         >
-          {invoice.status}
+          <div
+            className={`invoice-print-exact absolute top-[26px] -right-[38px] w-44 py-1.5 text-center text-xs font-bold tracking-wider uppercase rotate-45 shadow-sm ${getRibbonStyle(
+              invoice.status
+            )}`}
+          >
+            {invoice.status}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="p-8 sm:p-11 flex flex-col min-h-[1040px]">
         {/* Header */}
@@ -95,7 +97,11 @@ export function InvoicePaperPreview({
             </div>
           </div>
 
-          <div className="sm:text-right sm:pr-12">
+          <div
+            className={`sm:text-right ${
+              invoice.showStatusRibbon !== false ? "sm:pr-12" : ""
+            }`}
+          >
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#18181B]">
               INVOICE #{invoice.number}
             </h2>

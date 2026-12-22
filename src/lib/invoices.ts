@@ -48,6 +48,7 @@ function normalizeStoredInvoice(raw: InvoiceItem): InvoiceItem {
     number: typeof raw.number === "string" && raw.number ? raw.number : "100001",
     status: computed.status,
     manualCancelled,
+    showStatusRibbon: raw.showStatusRibbon !== false,
     invoiceDate:
       typeof raw.invoiceDate === "string" ? raw.invoiceDate : getTodayDateInput(),
     dueDate: typeof raw.dueDate === "string" ? raw.dueDate : getTodayDateInput(),
@@ -196,6 +197,7 @@ export async function createInvoice(
     number,
     status: computed.status,
     manualCancelled: input.manualCancelled,
+    showStatusRibbon: input.showStatusRibbon,
     invoiceDate: input.invoiceDate,
     dueDate: input.dueDate,
     clientId: input.clientId,
@@ -237,6 +239,7 @@ export async function updateInvoice(
     number: input.number || existing.number,
     status: computed.status,
     manualCancelled: input.manualCancelled,
+    showStatusRibbon: input.showStatusRibbon,
     invoiceDate: input.invoiceDate,
     dueDate: input.dueDate,
     clientId: input.clientId,
@@ -327,6 +330,7 @@ export async function duplicateInvoice(id: string): Promise<InvoiceItem> {
 
   return createInvoice({
     manualCancelled: false,
+    showStatusRibbon: existing.showStatusRibbon,
     invoiceDate: today,
     dueDate,
     clientId: existing.clientId,

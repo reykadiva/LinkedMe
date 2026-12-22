@@ -74,23 +74,21 @@ export function InvoicePaperPreview({
               size={46}
               logoDataUrl={settings.logoDataUrl}
             />
-            <div>
-              <div className="flex items-center gap-1.5 leading-tight">
-                <span className="text-[17px] font-bold tracking-tight text-[#18181B]">
-                  {firstWord}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="inline-block w-[3px] h-4 bg-[#F2AC34] -skew-x-18 rounded-xs"
-                />
-                {restWords && (
-                  <span className="text-[17px] font-bold tracking-tight text-[#18181B]">
-                    {restWords}
+            <div className="flex flex-col justify-center">
+              <div className="text-[16px] font-bold tracking-tight text-[#18181B] leading-[1.08]">
+                <div className="flex items-center gap-1.5">
+                  <span>{firstWord}</span>
+                  <span
+                    aria-hidden="true"
+                    className="font-bold text-[#F2AC34]"
+                  >
+                    /
                   </span>
-                )}
+                </div>
+                {restWords && <div>{restWords}</div>}
               </div>
               {settings.issuerSubtitle && (
-                <p className="text-xs text-[#71717A] mt-0.5">
+                <p className="text-[11px] text-[#71717A] leading-tight mt-1">
                   {settings.issuerSubtitle}
                 </p>
               )}

@@ -17,6 +17,7 @@ const C_INK = rgb(0.094, 0.094, 0.106); // #18181B
 const C_MUTED = rgb(0.322, 0.322, 0.357); // #52525B
 const C_SUBTLE = rgb(0.443, 0.443, 0.478); // #71717A
 const C_BORDER = rgb(0.831, 0.831, 0.847); // #D4D4D8
+const C_ROW_BORDER = rgb(0.894, 0.894, 0.906); // #E4E4E7
 const C_HEADER_BG = rgb(0.957, 0.957, 0.961); // #F4F4F5
 const C_AMBER = rgb(0.949, 0.675, 0.204); // #F2AC34
 const C_WHITE = rgb(1, 1, 1);
@@ -96,61 +97,21 @@ function drawRightText(
 
 function drawArchieEmblemVector(page: PDFPage, x: number, topY: number, size: number) {
   const scale = size / 100;
-  const originY = topY;
 
-  // Map 0..100 SVG coordinates (top-down) to PDF (bottom-up).
-  const pt = (sx: number, sy: number) => ({
-    x: x + sx * scale,
-    y: originY - sy * scale,
+  // pdf-lib drawSvgPath uses top-down SVG coordinates anchored at (x, topY) when x, y, scale are provided.
+  page.drawSvgPath(
+    "M 14 86 L 44 14 L 56 14 L 68 42 L 58 49 L 50 30 L 27 86 Z",
+    { x, y: topY, scale, color: C_INK }
+  );
+  page.drawSvgPath("M 65 63 L 75 54 L 86 86 L 73 86 Z", {
+    x,
+    y: topY,
+    scale,
+    color: C_INK,
   });
-
-  const drawPoly = (
-    points: Array<[number, number]>,
-    color: ReturnType<typeof rgb>
-  ) => {
-    const mapped = points.map(([sx, sy]) => pt(sx, sy));
-    const path = mapped
-      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`)
-      .join(" ") + " Z";
-    page.drawSvgPath(path, { color });
-  };
-
-  // Left + apex + upper right leg of "A" (charcoal #18181B)
-  drawPoly(
-    [
-      [14, 86],
-      [44, 14],
-      [56, 14],
-      [68, 42],
-      [58, 49],
-      [50, 30],
-      [27, 86],
-    ],
-    C_INK
-  );
-
-  // Lower right leg of "A" separated by clean gap
-  drawPoly(
-    [
-      [65, 63],
-      [75, 54],
-      [86, 86],
-      [73, 86],
-    ],
-    C_INK
-  );
-
-  // Amber checkmark (#F2AC34)
-  drawPoly(
-    [
-      [37, 62],
-      [45, 54],
-      [53, 63],
-      [77, 36],
-      [85, 44],
-      [53, 80],
-    ],
-    C_AMBER
+  page.drawSvgPath(
+    "M 37 62 L 45 54 L 53 63 L 77 36 L 85 44 L 53 80 Z",
+    { x, y: topY, scale, color: C_AMBER }
   );
 }
 
@@ -172,29 +133,29 @@ export async function generateInvoicePdfBytes(
     color: C_WHITE,
   });
 
-  // Top-right diagonal status ribbon (drawn as crisp polygon strip)
+  // Top-right diagonal status ribbon (top-down SVG coordinates anchored at top-left (0, A4_HEIGHT))
   const ribbonColor = getRibbonColor(invoice.status);
   const outerOffset = 108;
   const innerOffset = 72;
-  const ribbonPath = [
-    `M ${(A4_WIDTH - outerOffset).toFixed(2)} ${A4_HEIGHT.toFixed(2)}`,
-    `L ${(A4_WIDTH - innerOffset).toFixed(2)} ${A4_HEIGHT.toFixed(2)}`,
-    `L ${A4_WIDTH.toFixed(2)} ${(A4_HEIGHT - innerOffset).toFixed(2)}`,
-    `L ${A4_WIDTH.toFixed(2)} ${(A4_HEIGHT - outerOffset).toFixed(2)}`,
+  const ribbonSvgPath = [
+    `M ${(A4_WIDTH - outerOffset).toFixed(2)} 0`,
+    `L ${(A4_WIDTH - innerOffset).toFixed(2)} 0`,
+    `L ${A4_WIDTH.toFixed(2)} ${innerOffset.toFixed(2)}`,
+    `L ${A4_WIDTH.toFixed(2)} ${outerOffset.toFixed(2)}`,
     "Z",
   ].join(" ");
-  page.drawSvgPath(ribbonPath, { color: ribbonColor });
+  page.drawSvgPath(ribbonSvgPath, { x: 0, y: A4_HEIGHT, color: ribbonColor });
 
   const statusText = invoice.status;
-  const statusSize = statusText.length > 7 ? 8.5 : 10;
+  const statusSize = statusText.length > 7 ? 8.2 : 9.5;
   const statusWidth = fontBold.widthOfTextAtSize(statusText, statusSize);
   const midDiag = (outerOffset + innerOffset) / 2;
   const centerX = A4_WIDTH - midDiag / 2;
   const centerY = A4_HEIGHT - midDiag / 2;
   const rad = -Math.PI / 4;
   page.drawText(statusText, {
-    x: centerX - (statusWidth / 2) * Math.cos(rad) - 3.5,
-    y: centerY - (statusWidth / 2) * Math.sin(rad) - 3.5,
+    x: centerX - (statusWidth / 2) * Math.cos(rad) - 2.5,
+    y: centerY - (statusWidth / 2) * Math.sin(rad) - 2.5,
     size: statusSize,
     font: fontBold,
     color: C_WHITE,
@@ -238,35 +199,35 @@ export async function generateInvoicePdfBytes(
   }
 
   if (!embeddedCustomLogo) {
-    drawArchieEmblemVector(page, MARGIN_X, headerTopY + 2, 40);
+    drawArchieEmblemVector(page, MARGIN_X, headerTopY, 44);
   }
 
-  const brandX = MARGIN_X + 48;
-  const issuerLines = settings.issuerName.toUpperCase().split(/\s+/);
+  const brandX = MARGIN_X + 52;
+  const issuerLines = settings.issuerName.trim().toUpperCase().split(/\s+/);
   const firstWord = issuerLines[0] || "ARCHIE";
   const restWords = issuerLines.slice(1).join(" ");
 
   page.drawText(firstWord, {
     x: brandX,
-    y: headerTopY - 12,
+    y: headerTopY - 11,
     size: 13,
     font: fontBold,
     color: C_INK,
   });
 
   const firstW = fontBold.widthOfTextAtSize(firstWord, 13);
-  // Clean amber slash accent beside wordmark
-  page.drawLine({
-    start: { x: brandX + firstW + 5, y: headerTopY - 14 },
-    end: { x: brandX + firstW + 10, y: headerTopY - 2 },
-    thickness: 2.2,
+  page.drawText("/", {
+    x: brandX + firstW + 4,
+    y: headerTopY - 11,
+    size: 13,
+    font: fontBold,
     color: C_AMBER,
   });
 
   if (restWords) {
     page.drawText(restWords, {
       x: brandX,
-      y: headerTopY - 26,
+      y: headerTopY - 25,
       size: 13,
       font: fontBold,
       color: C_INK,
@@ -276,7 +237,7 @@ export async function generateInvoicePdfBytes(
   if (settings.issuerSubtitle) {
     page.drawText(settings.issuerSubtitle, {
       x: brandX,
-      y: headerTopY - (restWords ? 38 : 26),
+      y: headerTopY - (restWords ? 38 : 25),
       size: 8.5,
       font: fontRegular,
       color: C_SUBTLE,
@@ -358,6 +319,7 @@ export async function generateInvoicePdfBytes(
 
   // Line Items Table (4 columns: Description | Qty | Unit Price | Total)
   cursorY -= 24;
+  const itemsTableTopY = cursorY;
   const qtyColWidth = 46;
   const unitColWidth = 98;
   const totalColWidth = 102;
@@ -424,7 +386,7 @@ export async function generateInvoicePdfBytes(
       y: cursorY - rowH,
       width: CONTENT_WIDTH,
       height: rowH,
-      borderColor: C_BORDER,
+      borderColor: C_ROW_BORDER,
       borderWidth: 0.6,
     });
 
@@ -513,7 +475,7 @@ export async function generateInvoicePdfBytes(
       width: CONTENT_WIDTH,
       height: rowH,
       color: row.bold ? C_HEADER_BG : C_WHITE,
-      borderColor: C_BORDER,
+      borderColor: C_ROW_BORDER,
       borderWidth: 0.6,
     });
 
@@ -526,7 +488,7 @@ export async function generateInvoicePdfBytes(
       cursorY - 14.5,
       row.bold ? fontBold : fontRegular,
       sz,
-      C_MUTED
+      row.bold ? C_INK : C_MUTED
     );
     drawRightText(
       page,
@@ -540,6 +502,16 @@ export async function generateInvoicePdfBytes(
     cursorY -= rowH;
   }
 
+  // Outer border around Line Items table
+  page.drawRectangle({
+    x: MARGIN_X,
+    y: cursorY,
+    width: CONTENT_WIDTH,
+    height: itemsTableTopY - cursorY,
+    borderColor: C_BORDER,
+    borderWidth: 0.85,
+  });
+
   // Transactions Table
   cursorY -= 26;
   page.drawText("Transactions", {
@@ -550,6 +522,7 @@ export async function generateInvoicePdfBytes(
     color: C_INK,
   });
   cursorY -= 10;
+  const txTableTopY = cursorY;
 
   const colWidths = [145, 125, 138, CONTENT_WIDTH - 145 - 125 - 138];
   const txHeaderH = 22;
@@ -654,6 +627,16 @@ export async function generateInvoicePdfBytes(
       cursorY -= txH;
     }
   }
+
+  // Outer border around Transactions table
+  page.drawRectangle({
+    x: MARGIN_X,
+    y: cursorY,
+    width: CONTENT_WIDTH,
+    height: txTableTopY - cursorY,
+    borderColor: C_BORDER,
+    borderWidth: 0.85,
+  });
 
   // Footer
   const genText = `PDF Generated on ${formatWhmcsDate(getTodayDateInput())}`;

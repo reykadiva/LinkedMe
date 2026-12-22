@@ -2,12 +2,14 @@ import {
   CURRENCY_FORMATS,
   LINK_CATEGORIES,
   SNIPPET_CATEGORIES,
+  type BankAccountInfo,
   type CurrencyFormat,
   type InvoiceLineItem,
   type InvoiceSettings,
   type InvoiceTransaction,
   type LinkCategory,
   type LinkItem,
+  type PaymentAccount,
   type SnippetCategory,
   type ValidatedLinkInput,
   type ValidatedSnippetInput,
@@ -382,6 +384,9 @@ export interface ValidatedInvoiceInput {
   number?: string;
   manualCancelled: boolean;
   showStatusRibbon: boolean;
+  paymentAccountId: string | null;
+  showBankAccount: boolean;
+  bankAccountSnapshot: BankAccountInfo | null;
   invoiceDate: string;
   dueDate: string;
   clientId: string | null;
@@ -528,6 +533,10 @@ export function validateInvoiceInput(
       if (!gateway) {
         return { ok: false, error: "Each transaction requires a payment gateway." };
       }
+      const destination =
+        typeof obj.destination === "string"
+          ? obj.destination.trim().slice(0, 180)
+          : "";
       const transactionId =
         typeof obj.transactionId === "string"
           ? obj.transactionId.trim().slice(0, 120)
@@ -546,9 +555,37 @@ export function validateInvoiceInput(
             : crypto.randomUUID(),
         date,
         gateway,
+        destination: destination || undefined,
         transactionId,
         amount,
       });
+    }
+  }
+
+  const paymentAccountId =
+    typeof record.paymentAccountId === "string" &&
+    record.paymentAccountId.trim().length > 0
+      ? record.paymentAccountId.trim().slice(0, 64)
+      : null;
+
+  let bankAccountSnapshot: BankAccountInfo | null = null;
+  if (
+    record.bankAccountSnapshot &&
+    typeof record.bankAccountSnapshot === "object"
+  ) {
+    const snap = record.bankAccountSnapshot as Record<string, unknown>;
+    const bankName =
+      typeof snap.bankName === "string" ? snap.bankName.trim().slice(0, 80) : "";
+    const accountName =
+      typeof snap.accountName === "string"
+        ? snap.accountName.trim().slice(0, 120)
+        : "";
+    const accountNumber =
+      typeof snap.accountNumber === "string"
+        ? snap.accountNumber.trim().slice(0, 80)
+        : "";
+    if (bankName || accountName || accountNumber) {
+      bankAccountSnapshot = { bankName, accountName, accountNumber };
     }
   }
 
@@ -558,6 +595,9 @@ export function validateInvoiceInput(
       number,
       manualCancelled: Boolean(record.manualCancelled),
       showStatusRibbon: record.showStatusRibbon !== false,
+      paymentAccountId,
+      showBankAccount: record.showBankAccount !== false,
+      bankAccountSnapshot,
       invoiceDate,
       dueDate,
       clientId,
@@ -578,6 +618,7 @@ export function validateMarkPaidInput(
       data: {
         date: string;
         gateway: string;
+        destination?: string;
         transactionId: string;
         amount: number;
       };
@@ -596,6 +637,10 @@ export function validateMarkPaidInput(
   if (!gateway) {
     return { ok: false, error: "Payment gateway is required." };
   }
+  const destination =
+    typeof record.destination === "string"
+      ? record.destination.trim().slice(0, 180)
+      : "";
   const transactionId =
     typeof record.transactionId === "string"
       ? record.transactionId.trim().slice(0, 120)
@@ -606,7 +651,13 @@ export function validateMarkPaidInput(
   }
   return {
     ok: true,
-    data: { date, gateway, transactionId, amount },
+    data: {
+      date,
+      gateway,
+      destination: destination || undefined,
+      transactionId,
+      amount,
+    },
   };
 }
 
@@ -688,6 +739,38 @@ export function validateInvoiceSettingsInput(
     };
   }
 
+  const paymentAccounts: PaymentAccount[] = [];
+  if (Array.isArray(record.paymentAccounts)) {
+    for (const rawAcc of record.paymentAccounts.slice(0, 30)) {
+      if (!rawAcc || typeof rawAcc !== "object") continue;
+      const obj = rawAcc as Record<string, unknown>;
+      const label =
+        typeof obj.label === "string" ? obj.label.trim().slice(0, 120) : "";
+      const bankName =
+        typeof obj.bankName === "string" ? obj.bankName.trim().slice(0, 80) : "";
+      const accountName =
+        typeof obj.accountName === "string"
+          ? obj.accountName.trim().slice(0, 120)
+          : "";
+      const accountNumber =
+        typeof obj.accountNumber === "string"
+          ? obj.accountNumber.trim().slice(0, 80)
+          : "";
+      if (!label && !bankName) continue;
+      paymentAccounts.push({
+        id:
+          typeof obj.id === "string" && obj.id.trim()
+            ? obj.id.trim().slice(0, 64)
+            : crypto.randomUUID(),
+        label: label || bankName,
+        bankName: bankName || label,
+        accountName,
+        accountNumber,
+        isDefault: Boolean(obj.isDefault),
+      });
+    }
+  }
+
   return {
     ok: true,
     data: {
@@ -696,6 +779,7 @@ export function validateInvoiceSettingsInput(
       logoDataUrl,
       currencyFormat: normalizeCurrencyFormat(record.currencyFormat),
       startingNumber,
+      paymentAccounts,
     },
   };
 }

@@ -287,32 +287,53 @@ export async function generateInvoicePdfBytes(
     color: C_BORDER,
   });
 
-  // Invoiced To block
-  cursorY -= 22;
+  // Invoiced To (left) & Bank Account (right) two-column block
+  const blockTopY = cursorY - 22;
+  let leftCursorY = blockTopY;
+  const resolvedBankAccount =
+    invoice.showBankAccount !== false
+      ? invoice.bankAccountSnapshot ??
+        settings.paymentAccounts?.find(
+          (a) => a.id === invoice.paymentAccountId
+        ) ??
+        null
+      : null;
+  const hasBankAccount = Boolean(
+    resolvedBankAccount &&
+      (resolvedBankAccount.bankName ||
+        resolvedBankAccount.accountName ||
+        resolvedBankAccount.accountNumber)
+  );
+
   page.drawText("Invoiced To:", {
     x: MARGIN_X,
-    y: cursorY,
+    y: leftCursorY,
     size: 9.5,
     font: fontBold,
     color: C_MUTED,
   });
-  cursorY -= 15;
+  leftCursorY -= 15;
   page.drawText(invoice.clientName || "-", {
     x: MARGIN_X,
-    y: cursorY,
+    y: leftCursorY,
     size: 10.5,
     font: fontBold,
     color: C_INK,
   });
 
   if (invoice.clientAddress) {
-    const addrLines = wrapText(invoice.clientAddress, fontRegular, 9, CONTENT_WIDTH * 0.65);
+    const addrLines = wrapText(
+      invoice.clientAddress,
+      fontRegular,
+      9,
+      hasBankAccount ? CONTENT_WIDTH * 0.54 : CONTENT_WIDTH * 0.65
+    );
     for (const line of addrLines) {
-      cursorY -= 13;
+      leftCursorY -= 13;
       if (line) {
         page.drawText(line, {
           x: MARGIN_X,
-          y: cursorY,
+          y: leftCursorY,
           size: 9,
           font: fontRegular,
           color: C_MUTED,
@@ -320,6 +341,58 @@ export async function generateInvoicePdfBytes(
       }
     }
   }
+
+  let rightCursorY = blockTopY;
+  if (hasBankAccount && resolvedBankAccount) {
+    const bankRightX = A4_WIDTH - MARGIN_X;
+    drawRightText(
+      page,
+      "Bank Account:",
+      bankRightX,
+      rightCursorY,
+      fontBold,
+      9.5,
+      C_MUTED
+    );
+    if (resolvedBankAccount.bankName) {
+      rightCursorY -= 15;
+      drawRightText(
+        page,
+        resolvedBankAccount.bankName,
+        bankRightX,
+        rightCursorY,
+        fontBold,
+        10.5,
+        C_INK
+      );
+    }
+    if (resolvedBankAccount.accountName) {
+      rightCursorY -= 13;
+      drawRightText(
+        page,
+        `a/n ${resolvedBankAccount.accountName}`,
+        bankRightX,
+        rightCursorY,
+        fontRegular,
+        9,
+        C_MUTED
+      );
+    }
+    if (resolvedBankAccount.accountNumber) {
+      rightCursorY -= 13;
+      drawRightText(
+        page,
+        resolvedBankAccount.accountNumber,
+        bankRightX,
+        rightCursorY,
+        fontBold,
+        9,
+        C_INK
+      );
+    }
+  }
+
+  cursorY = Math.min(leftCursorY, rightCursorY);
 
   // Line Items Table (4 columns: Description | Qty | Unit Price | Total)
   cursorY -= 24;
@@ -588,33 +661,55 @@ export async function generateInvoicePdfBytes(
     cursorY -= emptyH;
   } else {
     for (const tx of invoice.transactions) {
-      const txH = 24;
+      const destLines =
+        tx.destination && tx.destination.trim()
+          ? wrapText(
+              tx.destination.trim(),
+              fontRegular,
+              7.2,
+              colWidths[1] - rowPadX * 1.5
+            ).slice(0, 2)
+          : [];
+      const txH = destLines.length > 0 ? 24 + destLines.length * 9.5 : 24;
       page.drawRectangle({
         x: MARGIN_X,
         y: cursorY - txH,
         width: CONTENT_WIDTH,
         height: txH,
-        borderColor: C_BORDER,
+        borderColor: C_ROW_BORDER,
         borderWidth: 0.6,
       });
       const dateStr = formatWhmcsDate(tx.date);
       page.drawText(dateStr.slice(0, 32), {
         x: MARGIN_X + rowPadX,
-        y: cursorY - 15,
+        y: cursorY - 14.5,
         size: 8.2,
         font: fontRegular,
         color: C_INK,
       });
-      page.drawText(tx.gateway.slice(0, 26), {
+      page.drawText(tx.gateway.slice(0, 24), {
         x: MARGIN_X + colWidths[0] + rowPadX,
-        y: cursorY - 15,
+        y: cursorY - 14.5,
         size: 8.2,
         font: fontRegular,
         color: C_INK,
       });
+      let destY = cursorY - 24.5;
+      for (const line of destLines) {
+        if (line) {
+          page.drawText(line, {
+            x: MARGIN_X + colWidths[0] + rowPadX,
+            y: destY,
+            size: 7.2,
+            font: fontRegular,
+            color: C_SUBTLE,
+          });
+        }
+        destY -= 9.5;
+      }
       page.drawText((tx.transactionId || "-").slice(0, 26), {
         x: MARGIN_X + colWidths[0] + colWidths[1] + rowPadX,
-        y: cursorY - 15,
+        y: cursorY - 14.5,
         size: 8.2,
         font: fontRegular,
         color: C_INK,
@@ -623,7 +718,7 @@ export async function generateInvoicePdfBytes(
         page,
         formatCurrency(tx.amount, settings.currencyFormat),
         A4_WIDTH - MARGIN_X - rowPadX,
-        cursorY - 15,
+        cursorY - 14.5,
         fontRegular,
         8.2,
         C_INK

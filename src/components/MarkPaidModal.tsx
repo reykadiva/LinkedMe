@@ -3,39 +3,63 @@
 import { useEffect, useRef, useState } from "react";
 import {
   formatCurrency,
+  formatPaymentAccountDestination,
   getTodayDateInput,
   PAYMENT_GATEWAY_PRESETS,
 } from "@/lib/invoice-utils";
-import type { CurrencyFormat, InvoiceItem } from "@/lib/types";
+import type { CurrencyFormat, InvoiceItem, PaymentAccount } from "@/lib/types";
 import { CheckIcon, CloseIcon } from "./Icons";
 
 interface MarkPaidModalProps {
   invoice: InvoiceItem | null;
   currencyFormat: CurrencyFormat;
+  paymentAccounts: PaymentAccount[];
   onClose: () => void;
   onPaid: (updated: InvoiceItem) => void;
 }
 
+const CUSTOM_GATEWAY_VALUE = "__CUSTOM__";
+
 export function MarkPaidModal({
   invoice,
   currencyFormat,
+  paymentAccounts,
   onClose,
   onPaid,
 }: MarkPaidModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [date, setDate] = useState(getTodayDateInput());
-  const [gateway, setGateway] = useState<string>(PAYMENT_GATEWAY_PRESETS[0]);
+  const [selectedOption, setSelectedOption] = useState<string>("");
+  const [customGateway, setCustomGateway] = useState("");
+  const [destination, setDestination] = useState("");
   const [transactionId, setTransactionId] = useState("");
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const gatewayOptions = Array.from(
+    new Set([
+      ...paymentAccounts.map((acc) => acc.label),
+      ...PAYMENT_GATEWAY_PRESETS,
+    ])
+  );
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (invoice) {
+      const matchedAcc =
+        paymentAccounts.find((a) => a.id === invoice.paymentAccountId) ??
+        paymentAccounts.find((a) => a.isDefault) ??
+        null;
       setDate(getTodayDateInput());
-      setGateway(PAYMENT_GATEWAY_PRESETS[0]);
+      setSelectedOption(matchedAcc ? matchedAcc.label : "");
+      setCustomGateway("");
+      setDestination(
+        matchedAcc
+          ? formatPaymentAccountDestination(matchedAcc)
+          : formatPaymentAccountDestination(invoice.bankAccountSnapshot)
+      );
       setTransactionId("");
       setAmount(String(invoice.balance > 0 ? invoice.balance : invoice.total));
       setError(null);
@@ -43,11 +67,31 @@ export function MarkPaidModal({
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [invoice]);
+  }, [invoice, paymentAccounts]);
+
+  const resolvedGateway =
+    selectedOption === CUSTOM_GATEWAY_VALUE
+      ? customGateway.trim()
+      : selectedOption.trim();
+
+  function handleOptionChange(val: string) {
+    setSelectedOption(val);
+    if (val !== CUSTOM_GATEWAY_VALUE) {
+      const matched = paymentAccounts.find((a) => a.label === val);
+      if (matched) {
+        setDestination(formatPaymentAccountDestination(matched));
+      }
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!invoice) return;
+
+    if (!resolvedGateway) {
+      setError("Please select or enter a payment gateway.");
+      return;
+    }
 
     const numAmount = Number(amount);
     if (!Number.isFinite(numAmount) || numAmount <= 0) {
@@ -64,7 +108,8 @@ export function MarkPaidModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           date,
-          gateway: gateway.trim(),
+          gateway: resolvedGateway,
+          destination: destination.trim() || undefined,
           transactionId: transactionId.trim(),
           amount: numAmount,
         }),
@@ -153,31 +198,49 @@ export function MarkPaidModal({
             >
               Gateway
             </label>
-            <input
+            <select
               id="mark-paid-gateway"
-              type="text"
               required
-              value={gateway}
-              onChange={(e) => setGateway(e.target.value)}
-              placeholder="e.g. QRIS (ShopeePay)"
-              className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 py-2 text-sm text-[#F4F4F6] placeholder:text-[#9494A1]"
-            />
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {PAYMENT_GATEWAY_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setGateway(preset)}
-                  className={`min-h-8 rounded border px-2.5 py-1 text-xs transition-colors ${
-                    gateway === preset
-                      ? "border-[#F2AC34] bg-[#261E07] text-[#FDE047]"
-                      : "border-[#2A2A32] bg-[#18181E] text-[#BDBDC7] hover:text-[#F4F4F6]"
-                  }`}
-                >
-                  {preset}
-                </button>
+              value={selectedOption}
+              onChange={(e) => handleOptionChange(e.target.value)}
+              className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 py-2 text-sm text-[#F4F4F6]"
+            >
+              <option value="">Select payment method...</option>
+              {gatewayOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
               ))}
-            </div>
+              <option value={CUSTOM_GATEWAY_VALUE}>Custom...</option>
+            </select>
+            {selectedOption === CUSTOM_GATEWAY_VALUE && (
+              <input
+                type="text"
+                required
+                aria-label="Custom payment gateway"
+                value={customGateway}
+                onChange={(e) => setCustomGateway(e.target.value)}
+                placeholder="Enter custom payment method"
+                className="mt-2 w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 py-2 text-sm text-[#F4F4F6] placeholder:text-[#9494A1]"
+              />
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="mark-paid-destination"
+              className="block text-xs font-medium text-[#BDBDC7] mb-1"
+            >
+              Destination Account (Optional)
+            </label>
+            <input
+              id="mark-paid-destination"
+              type="text"
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+              placeholder="e.g. BCA 1234567890 a/n Account Name"
+              className="w-full min-h-11 rounded-md border border-[#636370] bg-[#18181E] px-3 py-2 text-xs text-[#F4F4F6] placeholder:text-[#9494A1]"
+            />
           </div>
 
           <div>

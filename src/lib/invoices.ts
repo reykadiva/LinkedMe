@@ -7,9 +7,11 @@ import {
 } from "./invoice-utils";
 import { AppStorageError, getStore } from "./redis";
 import type {
+  BankAccountInfo,
   InvoiceClient,
   InvoiceItem,
   InvoiceSettings,
+  PaymentAccount,
 } from "./types";
 import {
   normalizeCurrencyFormat,
@@ -25,6 +27,20 @@ export const INVOICE_KEYS = {
   client: (id: string) => `linkedme:invoice_clients:item:${id}`,
   counter: "linkedme:invoice_counter",
 } as const;
+
+function normalizeStoredBankAccount(
+  raw: unknown
+): BankAccountInfo | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const bankName = typeof obj.bankName === "string" ? obj.bankName.trim() : "";
+  const accountName =
+    typeof obj.accountName === "string" ? obj.accountName.trim() : "";
+  const accountNumber =
+    typeof obj.accountNumber === "string" ? obj.accountNumber.trim() : "";
+  if (!bankName && !accountName && !accountNumber) return null;
+  return { bankName, accountName, accountNumber };
+}
 
 function normalizeStoredInvoice(raw: InvoiceItem): InvoiceItem {
   const items = Array.isArray(raw.items)
@@ -49,6 +65,12 @@ function normalizeStoredInvoice(raw: InvoiceItem): InvoiceItem {
     status: computed.status,
     manualCancelled,
     showStatusRibbon: raw.showStatusRibbon !== false,
+    paymentAccountId:
+      typeof raw.paymentAccountId === "string" && raw.paymentAccountId
+        ? raw.paymentAccountId
+        : null,
+    showBankAccount: raw.showBankAccount !== false,
+    bankAccountSnapshot: normalizeStoredBankAccount(raw.bankAccountSnapshot),
     invoiceDate:
       typeof raw.invoiceDate === "string" ? raw.invoiceDate : getTodayDateInput(),
     dueDate: typeof raw.dueDate === "string" ? raw.dueDate : getTodayDateInput(),
@@ -72,8 +94,22 @@ export async function getInvoiceSettings(): Promise<InvoiceSettings> {
   const store = getStore();
   const raw = await store.get<Partial<InvoiceSettings>>(INVOICE_KEYS.settings);
   if (!raw || typeof raw !== "object") {
-    return { ...DEFAULT_INVOICE_SETTINGS };
+    return { ...DEFAULT_INVOICE_SETTINGS, paymentAccounts: [] };
   }
+  const paymentAccounts: PaymentAccount[] = Array.isArray(raw.paymentAccounts)
+    ? raw.paymentAccounts
+        .filter((acc): acc is PaymentAccount => Boolean(acc && typeof acc === "object"))
+        .map((acc) => ({
+          id: typeof acc.id === "string" && acc.id ? acc.id : crypto.randomUUID(),
+          label: typeof acc.label === "string" ? acc.label : "",
+          bankName: typeof acc.bankName === "string" ? acc.bankName : "",
+          accountName: typeof acc.accountName === "string" ? acc.accountName : "",
+          accountNumber:
+            typeof acc.accountNumber === "string" ? acc.accountNumber : "",
+          isDefault: Boolean(acc.isDefault),
+        }))
+        .filter((acc) => acc.label || acc.bankName)
+    : [];
   return {
     issuerName:
       typeof raw.issuerName === "string" && raw.issuerName.trim()
@@ -92,6 +128,7 @@ export async function getInvoiceSettings(): Promise<InvoiceSettings> {
       raw.startingNumber >= 1
         ? raw.startingNumber
         : DEFAULT_INVOICE_SETTINGS.startingNumber,
+    paymentAccounts,
   };
 }
 
@@ -198,6 +235,9 @@ export async function createInvoice(
     status: computed.status,
     manualCancelled: input.manualCancelled,
     showStatusRibbon: input.showStatusRibbon,
+    paymentAccountId: input.paymentAccountId,
+    showBankAccount: input.showBankAccount,
+    bankAccountSnapshot: input.bankAccountSnapshot,
     invoiceDate: input.invoiceDate,
     dueDate: input.dueDate,
     clientId: input.clientId,
@@ -240,6 +280,9 @@ export async function updateInvoice(
     status: computed.status,
     manualCancelled: input.manualCancelled,
     showStatusRibbon: input.showStatusRibbon,
+    paymentAccountId: input.paymentAccountId,
+    showBankAccount: input.showBankAccount,
+    bankAccountSnapshot: input.bankAccountSnapshot,
     invoiceDate: input.invoiceDate,
     dueDate: input.dueDate,
     clientId: input.clientId,
@@ -276,6 +319,7 @@ export async function markInvoiceAsPaid(
   payment: {
     date: string;
     gateway: string;
+    destination?: string;
     transactionId: string;
     amount: number;
   }
@@ -291,6 +335,7 @@ export async function markInvoiceAsPaid(
       id: crypto.randomUUID(),
       date: payment.date,
       gateway: payment.gateway,
+      destination: payment.destination,
       transactionId: payment.transactionId,
       amount: payment.amount,
     },
@@ -331,6 +376,9 @@ export async function duplicateInvoice(id: string): Promise<InvoiceItem> {
   return createInvoice({
     manualCancelled: false,
     showStatusRibbon: existing.showStatusRibbon,
+    paymentAccountId: existing.paymentAccountId,
+    showBankAccount: existing.showBankAccount,
+    bankAccountSnapshot: existing.bankAccountSnapshot,
     invoiceDate: today,
     dueDate,
     clientId: existing.clientId,

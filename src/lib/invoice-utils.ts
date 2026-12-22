@@ -1,4 +1,5 @@
 import type {
+  BankAccountInfo,
   CurrencyFormat,
   InvoiceLineItem,
   InvoiceSettings,
@@ -12,13 +13,28 @@ export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
   logoDataUrl: "",
   currencyFormat: "WHMCS_IDR",
   startingNumber: 100001,
+  paymentAccounts: [],
 };
 
 export const PAYMENT_GATEWAY_PRESETS = [
-  "QRIS (ShopeePay)",
+  "BCA (Bank Transfer)",
   "Bank Transfer",
+  "QRIS (ShopeePay)",
   "E-Wallet",
+  "Cash",
 ] as const;
+
+export function formatPaymentAccountDestination(
+  account: Partial<BankAccountInfo> | null | undefined
+): string {
+  if (!account) return "";
+  const bank = (account.bankName ?? "").trim();
+  const num = (account.accountNumber ?? "").trim();
+  const holder = (account.accountName ?? "").trim();
+  const parts = [bank, num].filter(Boolean);
+  if (holder) parts.push(`a/n ${holder}`);
+  return parts.join(" ");
+}
 
 export function formatCurrency(
   amount: number,

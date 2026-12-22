@@ -6,12 +6,14 @@ import {
   addDaysDateInput,
   computeInvoiceTotalsAndStatus,
   formatCurrency,
+  formatPaymentAccountDestination,
   getTodayDateInput,
   normalizeLineItem,
   PAYMENT_GATEWAY_PRESETS,
 } from "@/lib/invoice-utils";
 import {
   INVOICE_STATUSES,
+  type BankAccountInfo,
   type InvoiceClient,
   type InvoiceItem,
   type InvoiceLineItem,
@@ -55,6 +57,9 @@ interface DraftInvoice {
   number: string;
   manualCancelled: boolean;
   showStatusRibbon: boolean;
+  paymentAccountId: string | null;
+  showBankAccount: boolean;
+  bankAccountSnapshot: BankAccountInfo | null;
   invoiceDate: string;
   dueDate: string;
   clientId: string | null;
@@ -64,6 +69,8 @@ interface DraftInvoice {
   credit: number;
   transactions: InvoiceTransaction[];
 }
+
+const CUSTOM_GATEWAY_VALUE = "__CUSTOM__";
 
 function getStatusBadgeClass(status: InvoiceStatus): string {
   switch (status) {
@@ -79,13 +86,30 @@ function getStatusBadgeClass(status: InvoiceStatus): string {
   }
 }
 
-function buildNewDraft(nextNumber: string): DraftInvoice {
+function buildNewDraft(
+  nextNumber: string,
+  settings: InvoiceSettings
+): DraftInvoice {
   const today = getTodayDateInput();
+  const defaultAcc =
+    settings.paymentAccounts?.find((a) => a.isDefault) ??
+    settings.paymentAccounts?.[0] ??
+    null;
+
   return {
     id: null,
     number: nextNumber,
     manualCancelled: false,
     showStatusRibbon: true,
+    paymentAccountId: defaultAcc ? defaultAcc.id : null,
+    showBankAccount: Boolean(defaultAcc),
+    bankAccountSnapshot: defaultAcc
+      ? {
+          bankName: defaultAcc.bankName,
+          accountName: defaultAcc.accountName,
+          accountNumber: defaultAcc.accountNumber,
+        }
+      : null,
     invoiceDate: today,
     dueDate: addDaysDateInput(today, 14),
     clientId: null,
@@ -112,6 +136,11 @@ function draftFromInvoice(inv: InvoiceItem): DraftInvoice {
     number: inv.number,
     manualCancelled: inv.manualCancelled,
     showStatusRibbon: inv.showStatusRibbon !== false,
+    paymentAccountId: inv.paymentAccountId ?? null,
+    showBankAccount: inv.showBankAccount !== false,
+    bankAccountSnapshot: inv.bankAccountSnapshot
+      ? { ...inv.bankAccountSnapshot }
+      : null,
     invoiceDate: inv.invoiceDate,
     dueDate: inv.dueDate,
     clientId: inv.clientId,
@@ -144,7 +173,7 @@ export function InvoicesPanel({
   const [errorBanner, setErrorBanner] = useState<string | null>(initialError);
 
   const [draft, setDraft] = useState<DraftInvoice>(() =>
-    buildNewDraft(nextInvoiceNumber)
+    buildNewDraft(nextInvoiceNumber, settings)
   );
   const [saving, setSaving] = useState(false);
   const [editorError, setEditorError] = useState<string | null>(null);
@@ -189,6 +218,9 @@ export function InvoicesPanel({
       status: computedDraft.status,
       manualCancelled: draft.manualCancelled,
       showStatusRibbon: draft.showStatusRibbon,
+      paymentAccountId: draft.paymentAccountId,
+      showBankAccount: draft.showBankAccount,
+      bankAccountSnapshot: draft.bankAccountSnapshot,
       invoiceDate: draft.invoiceDate,
       dueDate: draft.dueDate,
       clientId: draft.clientId,
@@ -256,7 +288,7 @@ export function InvoicesPanel({
   }, [invoices, searchQuery, statusFilter]);
 
   function openNewInvoice() {
-    setDraft(buildNewDraft(nextInvoiceNumber));
+    setDraft(buildNewDraft(nextInvoiceNumber, settings));
     setEditorError(null);
     setMobilePane("edit");
     setView("editor");
@@ -277,6 +309,9 @@ export function InvoicesPanel({
       number: draft.number.trim() || undefined,
       manualCancelled: draft.manualCancelled,
       showStatusRibbon: draft.showStatusRibbon,
+      paymentAccountId: draft.paymentAccountId,
+      showBankAccount: draft.showBankAccount,
+      bankAccountSnapshot: draft.bankAccountSnapshot,
       invoiceDate: draft.invoiceDate,
       dueDate: draft.dueDate,
       clientId: draft.clientId,
@@ -299,6 +334,7 @@ export function InvoicesPanel({
         id: tx.id,
         date: tx.date,
         gateway: tx.gateway.trim(),
+        destination: tx.destination?.trim() || undefined,
         transactionId: tx.transactionId.trim(),
         amount: Number(tx.amount) || 0,
       })),
@@ -869,6 +905,69 @@ export function InvoicesPanel({
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-[#1D1D24]">
+                    <div>
+                      <label
+                        htmlFor="inv-payment-account"
+                        className="block text-[11px] text-[#9494A1] mb-1"
+                      >
+                        Payment / Bank Account
+                      </label>
+                      <select
+                        id="inv-payment-account"
+                        value={draft.paymentAccountId ?? ""}
+                        onChange={(e) => {
+                          const selectedAcc = settings.paymentAccounts?.find(
+                            (a) => a.id === e.target.value
+                          );
+                          if (selectedAcc) {
+                            setDraft((prev) => ({
+                              ...prev,
+                              paymentAccountId: selectedAcc.id,
+                              showBankAccount: true,
+                              bankAccountSnapshot: {
+                                bankName: selectedAcc.bankName,
+                                accountName: selectedAcc.accountName,
+                                accountNumber: selectedAcc.accountNumber,
+                              },
+                            }));
+                          } else {
+                            setDraft((prev) => ({
+                              ...prev,
+                              paymentAccountId: null,
+                              bankAccountSnapshot: null,
+                            }));
+                          }
+                        }}
+                        className="w-full min-h-10 rounded-md border border-[#636370] bg-[#18181E] px-2.5 py-1.5 text-xs text-[#F4F4F6]"
+                      >
+                        <option value="">No bank account selected</option>
+                        {(settings.paymentAccounts ?? []).map((acc) => (
+                          <option key={acc.id} value={acc.id}>
+                            {acc.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex items-end pb-1">
+                      <label className="inline-flex items-center gap-2 min-h-10 text-xs text-[#BDBDC7]">
+                        <input
+                          type="checkbox"
+                          checked={draft.showBankAccount}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              showBankAccount: e.target.checked,
+                            }))
+                          }
+                          className="rounded border-[#636370]"
+                        />
+                        <span>Show Bank Account on Invoice</span>
+                      </label>
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                       <label
@@ -1269,116 +1368,227 @@ export function InvoicesPanel({
                       )}
                   </div>
 
-                  <datalist id="gateway-presets">
-                    {PAYMENT_GATEWAY_PRESETS.map((g) => (
-                      <option key={g} value={g} />
-                    ))}
-                  </datalist>
-
                   {draft.transactions.length > 0 && (
                     <div className="space-y-2.5">
-                      {draft.transactions.map((tx, idx) => (
-                        <div
-                          key={tx.id}
-                          className="rounded-md border border-[#2A2A32] bg-[#111115] p-2.5 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
-                        >
-                          <input
-                            type="date"
-                            aria-label={`Transaction ${idx + 1} date`}
-                            value={tx.date}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                transactions: prev.transactions.map((row) =>
-                                  row.id === tx.id
-                                    ? { ...row, date: e.target.value }
-                                    : row
-                                ),
-                              }))
-                            }
-                            className="sm:col-span-3 min-h-9 rounded border border-[#636370] bg-[#18181E] px-2 py-1 text-[11px] text-[#F4F4F6]"
-                          />
-                          <input
-                            type="text"
-                            list="gateway-presets"
-                            aria-label={`Transaction ${idx + 1} gateway`}
-                            value={tx.gateway}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                transactions: prev.transactions.map((row) =>
-                                  row.id === tx.id
-                                    ? { ...row, gateway: e.target.value }
-                                    : row
-                                ),
-                              }))
-                            }
-                            placeholder="Gateway"
-                            className="sm:col-span-3 min-h-9 rounded border border-[#636370] bg-[#18181E] px-2 py-1 text-[11px] text-[#F4F4F6]"
-                          />
-                          <input
-                            type="text"
-                            aria-label={`Transaction ${idx + 1} ID`}
-                            value={tx.transactionId}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                transactions: prev.transactions.map((row) =>
-                                  row.id === tx.id
-                                    ? { ...row, transactionId: e.target.value }
-                                    : row
-                                ),
-                              }))
-                            }
-                            placeholder="Transaction ID"
-                            className="sm:col-span-3 min-h-9 rounded border border-[#636370] bg-[#18181E] px-2 py-1 font-mono text-[11px] text-[#F4F4F6]"
-                          />
-                          <div className="sm:col-span-3 flex items-center gap-1.5">
-                            <input
-                              type="number"
-                              min={0}
-                              step="any"
-                              aria-label={`Transaction ${idx + 1} amount`}
-                              value={tx.amount}
-                              onChange={(e) =>
-                                setDraft((prev) => ({
-                                  ...prev,
-                                  transactions: prev.transactions.map((row) =>
-                                    row.id === tx.id
-                                      ? {
-                                          ...row,
-                                          amount: Number(e.target.value) || 0,
-                                        }
-                                      : row
-                                  ),
-                                }))
-                              }
-                              className="w-full min-h-9 rounded border border-[#636370] bg-[#18181E] px-2 py-1 font-mono text-[11px] text-[#F4F4F6] text-right"
-                            />
-                            <button
-                              type="button"
-                              aria-label={`Remove transaction ${idx + 1}`}
-                              onClick={() =>
-                                setDraft((prev) => ({
-                                  ...prev,
-                                  transactions: prev.transactions.filter(
-                                    (row) => row.id !== tx.id
-                                  ),
-                                }))
-                              }
-                              className="inline-flex items-center justify-center min-w-9 min-h-9 rounded border border-[#2A2A32] bg-[#18181E] text-[#FCA5A5] hover:border-[#EF4444]"
-                            >
-                              <TrashIcon className="w-3.5 h-3.5" />
-                            </button>
+                      {draft.transactions.map((tx, idx) => {
+                        const gatewayOptions = Array.from(
+                          new Set([
+                            ...(settings.paymentAccounts ?? []).map(
+                              (a) => a.label
+                            ),
+                            ...PAYMENT_GATEWAY_PRESETS,
+                          ])
+                        );
+                        const isKnownGateway =
+                          tx.gateway === "" ||
+                          gatewayOptions.includes(tx.gateway);
+                        const selectVal = isKnownGateway
+                          ? tx.gateway
+                          : CUSTOM_GATEWAY_VALUE;
+
+                        return (
+                          <div
+                            key={tx.id}
+                            className="rounded-md border border-[#2A2A32] bg-[#111115] p-2.5 space-y-2"
+                          >
+                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                              <input
+                                type="date"
+                                aria-label={`Transaction ${idx + 1} date`}
+                                value={tx.date}
+                                onChange={(e) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    transactions: prev.transactions.map((row) =>
+                                      row.id === tx.id
+                                        ? { ...row, date: e.target.value }
+                                        : row
+                                    ),
+                                  }))
+                                }
+                                className="sm:col-span-3 min-h-9 rounded border border-[#636370] bg-[#18181E] px-2 py-1 text-[11px] text-[#F4F4F6]"
+                              />
+                              <select
+                                aria-label={`Transaction ${idx + 1} gateway`}
+                                value={selectVal}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === CUSTOM_GATEWAY_VALUE) {
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      transactions: prev.transactions.map(
+                                        (row) =>
+                                          row.id === tx.id
+                                            ? {
+                                                ...row,
+                                                gateway: isKnownGateway
+                                                  ? "Custom"
+                                                  : row.gateway,
+                                              }
+                                            : row
+                                      ),
+                                    }));
+                                  } else {
+                                    const matchedAcc = (
+                                      settings.paymentAccounts ?? []
+                                    ).find((a) => a.label === val);
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      transactions: prev.transactions.map(
+                                        (row) =>
+                                          row.id === tx.id
+                                            ? {
+                                                ...row,
+                                                gateway: val,
+                                                destination: matchedAcc
+                                                  ? formatPaymentAccountDestination(
+                                                      matchedAcc
+                                                    )
+                                                  : row.destination,
+                                              }
+                                            : row
+                                      ),
+                                    }));
+                                  }
+                                }}
+                                className="sm:col-span-3 min-h-9 rounded border border-[#636370] bg-[#18181E] px-2 py-1 text-[11px] text-[#F4F4F6]"
+                              >
+                                <option value="">
+                                  Select payment method...
+                                </option>
+                                {gatewayOptions.map((g) => (
+                                  <option key={g} value={g}>
+                                    {g}
+                                  </option>
+                                ))}
+                                <option value={CUSTOM_GATEWAY_VALUE}>
+                                  Custom...
+                                </option>
+                              </select>
+                              <input
+                                type="text"
+                                aria-label={`Transaction ${idx + 1} ID`}
+                                value={tx.transactionId}
+                                onChange={(e) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    transactions: prev.transactions.map((row) =>
+                                      row.id === tx.id
+                                        ? {
+                                            ...row,
+                                            transactionId: e.target.value,
+                                          }
+                                        : row
+                                    ),
+                                  }))
+                                }
+                                placeholder="Transaction ID"
+                                className="sm:col-span-3 min-h-9 rounded border border-[#636370] bg-[#18181E] px-2 py-1 font-mono text-[11px] text-[#F4F4F6]"
+                              />
+                              <div className="sm:col-span-3 flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="any"
+                                  aria-label={`Transaction ${idx + 1} amount`}
+                                  value={tx.amount}
+                                  onChange={(e) =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      transactions: prev.transactions.map(
+                                        (row) =>
+                                          row.id === tx.id
+                                            ? {
+                                                ...row,
+                                                amount:
+                                                  Number(e.target.value) || 0,
+                                              }
+                                            : row
+                                      ),
+                                    }))
+                                  }
+                                  className="w-full min-h-9 rounded border border-[#636370] bg-[#18181E] px-2 py-1 font-mono text-[11px] text-[#F4F4F6] text-right"
+                                />
+                                <button
+                                  type="button"
+                                  aria-label={`Remove transaction ${idx + 1}`}
+                                  onClick={() =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      transactions: prev.transactions.filter(
+                                        (row) => row.id !== tx.id
+                                      ),
+                                    }))
+                                  }
+                                  className="inline-flex items-center justify-center min-w-9 min-h-9 rounded border border-[#2A2A32] bg-[#18181E] text-[#FCA5A5] hover:border-[#EF4444]"
+                                >
+                                  <TrashIcon className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                              {!isKnownGateway && (
+                                <input
+                                  type="text"
+                                  aria-label={`Transaction ${idx + 1} custom gateway`}
+                                  value={tx.gateway}
+                                  onChange={(e) =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      transactions: prev.transactions.map(
+                                        (row) =>
+                                          row.id === tx.id
+                                            ? {
+                                                ...row,
+                                                gateway: e.target.value,
+                                              }
+                                            : row
+                                      ),
+                                    }))
+                                  }
+                                  placeholder="Enter custom payment method"
+                                  className="sm:col-span-5 min-h-8 rounded border border-[#636370] bg-[#18181E] px-2 py-1 text-[11px] text-[#F4F4F6]"
+                                />
+                              )}
+                              <input
+                                type="text"
+                                aria-label={`Transaction ${idx + 1} destination account`}
+                                value={tx.destination ?? ""}
+                                onChange={(e) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    transactions: prev.transactions.map((row) =>
+                                      row.id === tx.id
+                                        ? {
+                                            ...row,
+                                            destination: e.target.value,
+                                          }
+                                        : row
+                                    ),
+                                  }))
+                                }
+                                placeholder="Destination account (optional, e.g. BCA 1234567890 a/n Name)"
+                                className={`${
+                                  !isKnownGateway
+                                    ? "sm:col-span-7"
+                                    : "sm:col-span-12"
+                                } min-h-8 rounded border border-[#2A2A32] bg-[#18181E] px-2 py-1 text-[11px] text-[#BDBDC7] placeholder:text-[#71717A]`}
+                              />
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
 
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const selectedAcc =
+                        (settings.paymentAccounts ?? []).find(
+                          (a) => a.id === draft.paymentAccountId
+                        ) ?? null;
                       setDraft((prev) => ({
                         ...prev,
                         transactions: [
@@ -1386,13 +1596,16 @@ export function InvoicesPanel({
                           {
                             id: crypto.randomUUID(),
                             date: getTodayDateInput(),
-                            gateway: PAYMENT_GATEWAY_PRESETS[0],
+                            gateway: selectedAcc ? selectedAcc.label : "",
+                            destination: selectedAcc
+                              ? formatPaymentAccountDestination(selectedAcc)
+                              : "",
                             transactionId: "",
                             amount: computedDraft.balance,
                           },
                         ],
-                      }))
-                    }
+                      }));
+                    }}
                     className="inline-flex items-center gap-1.5 min-h-10 rounded-md border border-[#636370] bg-[#18181E] px-3 text-xs font-medium text-[#F4F4F6] hover:bg-[#2A2A32]"
                   >
                     <PlusIcon className="w-3.5 h-3.5" />
@@ -1519,6 +1732,7 @@ export function InvoicesPanel({
       <MarkPaidModal
         invoice={markPaidTarget}
         currencyFormat={settings.currencyFormat}
+        paymentAccounts={settings.paymentAccounts ?? []}
         onClose={() => setMarkPaidTarget(null)}
         onPaid={(updated) => {
           setInvoices((prev) =>

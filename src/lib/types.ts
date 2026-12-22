@@ -119,8 +119,21 @@ export interface InvoiceTransaction {
   id: string;
   date: string;
   gateway: string;
+  destination?: string;
   transactionId: string;
   amount: number;
+}
+
+export interface BankAccountInfo {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+}
+
+export interface PaymentAccount extends BankAccountInfo {
+  id: string;
+  label: string;
+  isDefault: boolean;
 }
 
 export interface InvoiceItem {
@@ -129,6 +142,9 @@ export interface InvoiceItem {
   status: InvoiceStatus;
   manualCancelled: boolean;
   showStatusRibbon: boolean;
+  paymentAccountId: string | null;
+  showBankAccount: boolean;
+  bankAccountSnapshot: BankAccountInfo | null;
   invoiceDate: string;
   dueDate: string;
   clientId: string | null;
@@ -158,4 +174,5 @@ export interface InvoiceSettings {
   logoDataUrl: string;
   currencyFormat: CurrencyFormat;
   startingNumber: number;
+  paymentAccounts: PaymentAccount[];
 }

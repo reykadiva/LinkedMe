@@ -40,6 +40,21 @@ export function InvoicePaperPreview({
   const restWords = words.slice(1).join(" ");
   const generatedDate = formatWhmcsDate(getTodayDateInput());
 
+  const resolvedBankAccount =
+    invoice.showBankAccount !== false
+      ? invoice.bankAccountSnapshot ??
+        settings.paymentAccounts?.find(
+          (a) => a.id === invoice.paymentAccountId
+        ) ??
+        null
+      : null;
+  const hasBankAccount = Boolean(
+    resolvedBankAccount &&
+      (resolvedBankAccount.bankName ||
+        resolvedBankAccount.accountName ||
+        resolvedBankAccount.accountNumber)
+  );
+
   return (
     <div
       className="invoice-print-sheet relative mx-auto bg-white text-[#18181B] border border-[#D4D4D8] shadow-xl overflow-hidden select-text"
@@ -114,20 +129,45 @@ export function InvoicePaperPreview({
           </div>
         </div>
 
-        {/* Invoiced To */}
-        <div className="mt-6 mb-7">
-          <p className="text-xs font-semibold text-[#52525B]">Invoiced To:</p>
-          <p className="text-sm font-bold text-[#18181B] mt-1">
-            {invoice.clientName || "Client Name"}
-          </p>
-          {invoice.clientAddress ? (
-            <p className="text-xs text-[#52525B] whitespace-pre-line leading-relaxed mt-0.5 max-w-md">
-              {invoice.clientAddress}
+        {/* Invoiced To & Bank Account (2-column B2B layout) */}
+        <div className="mt-6 mb-7 grid grid-cols-1 sm:grid-cols-12 gap-6 items-start">
+          <div className={hasBankAccount ? "sm:col-span-7" : "sm:col-span-12"}>
+            <p className="text-xs font-semibold text-[#52525B]">Invoiced To:</p>
+            <p className="text-sm font-bold text-[#18181B] mt-1">
+              {invoice.clientName || "Client Name"}
             </p>
-          ) : (
-            <p className="text-xs text-[#A1A1AA] italic mt-0.5">
-              No address specified
-            </p>
+            {invoice.clientAddress ? (
+              <p className="text-xs text-[#52525B] whitespace-pre-line leading-relaxed mt-0.5 max-w-md">
+                {invoice.clientAddress}
+              </p>
+            ) : (
+              <p className="text-xs text-[#A1A1AA] italic mt-0.5">
+                No address specified
+              </p>
+            )}
+          </div>
+
+          {hasBankAccount && resolvedBankAccount && (
+            <div className="sm:col-span-5 sm:text-right">
+              <p className="text-xs font-semibold text-[#52525B]">
+                Bank Account:
+              </p>
+              {resolvedBankAccount.bankName && (
+                <p className="text-sm font-bold text-[#18181B] mt-1">
+                  {resolvedBankAccount.bankName}
+                </p>
+              )}
+              {resolvedBankAccount.accountName && (
+                <p className="text-xs text-[#52525B] leading-relaxed mt-0.5">
+                  a/n {resolvedBankAccount.accountName}
+                </p>
+              )}
+              {resolvedBankAccount.accountNumber && (
+                <p className="text-xs font-mono font-medium text-[#18181B] mt-0.5">
+                  {resolvedBankAccount.accountNumber}
+                </p>
+              )}
+            </div>
           )}
         </div>
 
@@ -259,8 +299,13 @@ export function InvoicePaperPreview({
                       <td className="px-3 py-2.5 text-[11px] text-[#18181B]">
                         {formatWhmcsDate(tx.date)}
                       </td>
-                      <td className="px-3 py-2.5 text-[11px] text-[#18181B]">
-                        {tx.gateway}
+                      <td className="px-3 py-2.5 text-[11px] text-[#18181B] align-top">
+                        <div>{tx.gateway}</div>
+                        {tx.destination && (
+                          <div className="text-[10px] text-[#71717A] mt-0.5">
+                            {tx.destination}
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-2.5 text-[11px] text-[#18181B] font-mono">
                         {tx.transactionId || "-"}

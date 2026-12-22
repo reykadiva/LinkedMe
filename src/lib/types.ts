@@ -88,3 +88,71 @@ export interface ExportBundle {
   count: number;
   links: LinkItem[];
 }
+
+export const INVOICE_STATUSES = [
+  "UNPAID",
+  "PAID",
+  "PARTIAL",
+  "CANCELLED",
+] as const;
+
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+export const CURRENCY_FORMATS = [
+  "WHMCS_IDR",
+  "STANDARD_IDR",
+  "USD",
+] as const;
+
+export type CurrencyFormat = (typeof CURRENCY_FORMATS)[number];
+
+export interface InvoiceLineItem {
+  id: string;
+  description: string;
+  details: string;
+  amount: number;
+}
+
+export interface InvoiceTransaction {
+  id: string;
+  date: string;
+  gateway: string;
+  transactionId: string;
+  amount: number;
+}
+
+export interface InvoiceItem {
+  id: string;
+  number: string;
+  status: InvoiceStatus;
+  manualCancelled: boolean;
+  invoiceDate: string;
+  dueDate: string;
+  clientId: string | null;
+  clientName: string;
+  clientAddress: string;
+  items: InvoiceLineItem[];
+  credit: number;
+  transactions: InvoiceTransaction[];
+  subTotal: number;
+  total: number;
+  balance: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InvoiceClient {
+  id: string;
+  name: string;
+  address: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InvoiceSettings {
+  issuerName: string;
+  issuerSubtitle: string;
+  logoDataUrl: string;
+  currencyFormat: CurrencyFormat;
+  startingNumber: number;
+}

@@ -42,6 +42,7 @@ LinkedMe consolidates all three workflows into a lightweight serverless web app.
 - **Command Palette (`Ctrl+K` / `Cmd+K`)**: Instant search across titles, URLs, slugs, categories, notes, and tags with full keyboard navigation (`ArrowUp`, `ArrowDown`, `Enter`, `Escape`), plus quick actions for creating a link (`Alt+N`) and running a bulk ping.
 - **One-click copy with toast feedback**: Separate copy buttons for the `/go/[slug]` shortlink and original URL, paired with inline checkmark feedback and accessible `aria-live="polite"` toast notifications.
 - **Promo Snippets library on a tabbed dashboard**: A second dashboard tab keeps daily promotional text variations beside the link directory, stored in the isolated `linkedme:snippets` Redis namespace with a short title, category tag (`ArkPrem`, `Restock`, `Morning`, `Night`, `General`), multi-line body, total copy count, and last copied timestamp.
+- **WHMCS-style Invoices (Archie Solutions)**: A third dashboard tab provides full invoice management, a split-screen editor with live white A4 preview, auto-incrementing invoice numbers, saved clients, dynamic line items and transactions, one-click Mark as Paid, client-side vector PDF export (`pdf-lib`), A4 `@media print` stylesheet, and JSON export under isolated `linkedme:invoice*` Redis keys.
 - **Snippet CRUD, Bulk Add, and rotation helpers**: Create, edit, and delete snippets individually, or paste many variations at once separated by a line holding `---` and let Bulk Add split them into separate records (duplicate text is skipped automatically). Each card shows a title, category badge, tidy preview with an expandable full text, a chalk copy-recency chip that flags text copied within the last 30 minutes, and a one-click Copy button. **Copy Next** always copies the variation with the oldest copy timestamp from the active filter, and keyword plus category tag filters narrow the list.
 - **Server-side HTTP Ping & Uptime Checker**: Checks URLs individually or in bulk (bounded concurrency of 6 parallel checks, automatic `HEAD` to `GET` fallback on `405`/`501`, 8-second timeout, and SSRF protection). Reports `Online` (< 800ms), `Slow` (>= 800ms), or `Down` alongside HTTP status codes and millisecond latency.
 - **Multi-dimensional filtering & sorting**: Filter by category, pinned status, uptime status (`Online`, `Slow`, `Down`, `Unchecked`), dynamic tags, and keyword search; sort ascending or descending by last updated, created date, total clicks, last accessed time, or title.
@@ -96,6 +97,12 @@ All keys live under the `linkedme:` namespace so data stays isolated if an Upsta
 | `linkedme:ratelimit:login:{ip}` | `STRING` (Integer) | `900` seconds | Failed login counter per client IP. Expires automatically after 15 minutes or clears immediately on successful login. |
 | `linkedme:snippets:ids` | `SET` | Persistent | Set of all promo snippet UUIDs, loaded with `SMEMBERS` followed by one `MGET`. Kept separate from the link index. |
 | `linkedme:snippets:item:{id}` | `STRING` (JSON) | Persistent | Full JSON document (`SnippetItem`) for one promo snippet, including its copy counter and last copied timestamp. |
+| `linkedme:invoices:ids` | `SET` | Persistent | Set of all invoice UUIDs for batch loading via `SMEMBERS` and `MGET`. |
+| `linkedme:invoices:item:{id}` | `STRING` (JSON) | Persistent | Full JSON document (`InvoiceItem`) with line items, transactions, and computed totals/status. |
+| `linkedme:invoice_settings` | `STRING` (JSON) | Persistent | Issuer profile (`Archie Solutions`), subtitle/domain, currency format, and starting invoice number. |
+| `linkedme:invoice_clients:ids` | `SET` | Persistent | Set of saved client UUIDs. |
+| `linkedme:invoice_clients:item:{id}` | `STRING` (JSON) | Persistent | Reusable client name and multi-line address (`InvoiceClient`). |
+| `linkedme:invoice_counter` | `STRING` (Integer) | Persistent | Atomic auto-increment counter for generated invoice numbers. |
 
 ### Example `linkedme:link:{id}` Document
 

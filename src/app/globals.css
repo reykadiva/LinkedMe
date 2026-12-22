@@ -114,3 +114,38 @@
     scroll-behavior: auto !important;
   }
 }
+
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #18181b !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  header,
+  footer,
+  [role="tablist"],
+  .no-print,
+  .skip-link,
+  dialog {
+    display: none !important;
+  }
+
+  .invoice-print-sheet {
+    transform: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    max-width: none !important;
+    width: 100% !important;
+    min-height: 297mm !important;
+  }
+}

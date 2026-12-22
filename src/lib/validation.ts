@@ -1,6 +1,11 @@
 import {
+  CURRENCY_FORMATS,
   LINK_CATEGORIES,
   SNIPPET_CATEGORIES,
+  type CurrencyFormat,
+  type InvoiceLineItem,
+  type InvoiceSettings,
+  type InvoiceTransaction,
   type LinkCategory,
   type LinkItem,
   type SnippetCategory,
@@ -367,6 +372,306 @@ export function coerceImportedLink(
       lastCheck,
       createdAt,
       updatedAt,
+    },
+  };
+}
+
+const DATE_YYYY_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface ValidatedInvoiceInput {
+  number?: string;
+  manualCancelled: boolean;
+  invoiceDate: string;
+  dueDate: string;
+  clientId: string | null;
+  clientName: string;
+  clientAddress: string;
+  items: InvoiceLineItem[];
+  credit: number;
+  transactions: InvoiceTransaction[];
+}
+
+export function validateInvoiceInput(
+  payload: unknown
+): { ok: true; data: ValidatedInvoiceInput } | { ok: false; error: string } {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "Invalid invoice payload." };
+  }
+
+  const record = payload as Record<string, unknown>;
+
+  let number: string | undefined;
+  if (typeof record.number === "string" && record.number.trim().length > 0) {
+    const cleanNum = record.number.trim().replace(/^#/, "").slice(0, 32);
+    if (!/^[a-zA-Z0-9-_]+$/.test(cleanNum)) {
+      return {
+        ok: false,
+        error: "Invoice number may only contain letters, digits, hyphens, or underscores.",
+      };
+    }
+    number = cleanNum;
+  }
+
+  const invoiceDate =
+    typeof record.invoiceDate === "string" ? record.invoiceDate.trim() : "";
+  if (!DATE_YYYY_MM_DD.test(invoiceDate)) {
+    return { ok: false, error: "Invoice date must be in YYYY-MM-DD format." };
+  }
+
+  const dueDate =
+    typeof record.dueDate === "string" ? record.dueDate.trim() : "";
+  if (!DATE_YYYY_MM_DD.test(dueDate)) {
+    return { ok: false, error: "Due date must be in YYYY-MM-DD format." };
+  }
+
+  const clientName =
+    typeof record.clientName === "string" ? record.clientName.trim() : "";
+  if (!clientName) {
+    return { ok: false, error: "Client name is required." };
+  }
+  if (clientName.length > 160) {
+    return {
+      ok: false,
+      error: "Client name must be 160 characters or fewer.",
+    };
+  }
+
+  const clientAddress =
+    typeof record.clientAddress === "string"
+      ? record.clientAddress.trim().slice(0, 600)
+      : "";
+
+  const clientId =
+    typeof record.clientId === "string" && record.clientId.trim().length > 0
+      ? record.clientId.trim().slice(0, 64)
+      : null;
+
+  if (!Array.isArray(record.items) || record.items.length === 0) {
+    return { ok: false, error: "At least one line item is required." };
+  }
+
+  const items: InvoiceLineItem[] = [];
+  for (const rawItem of record.items.slice(0, 100)) {
+    if (!rawItem || typeof rawItem !== "object") continue;
+    const obj = rawItem as Record<string, unknown>;
+    const description =
+      typeof obj.description === "string" ? obj.description.trim() : "";
+    if (!description) {
+      return { ok: false, error: "Each line item must have a description." };
+    }
+    const details =
+      typeof obj.details === "string" ? obj.details.trim().slice(0, 1000) : "";
+    const amount = Number(obj.amount);
+    if (!Number.isFinite(amount) || amount < 0) {
+      return {
+        ok: false,
+        error: "Line item amount must be a valid non-negative number.",
+      };
+    }
+    items.push({
+      id:
+        typeof obj.id === "string" && obj.id.trim()
+          ? obj.id.trim().slice(0, 64)
+          : crypto.randomUUID(),
+      description: description.slice(0, 240),
+      details,
+      amount,
+    });
+  }
+
+  if (items.length === 0) {
+    return { ok: false, error: "At least one valid line item is required." };
+  }
+
+  const credit = Number(record.credit ?? 0);
+  if (!Number.isFinite(credit) || credit < 0) {
+    return { ok: false, error: "Credit must be a non-negative number." };
+  }
+
+  const transactions: InvoiceTransaction[] = [];
+  if (Array.isArray(record.transactions)) {
+    for (const rawTx of record.transactions.slice(0, 100)) {
+      if (!rawTx || typeof rawTx !== "object") continue;
+      const obj = rawTx as Record<string, unknown>;
+      const date = typeof obj.date === "string" ? obj.date.trim() : "";
+      if (!DATE_YYYY_MM_DD.test(date)) {
+        return {
+          ok: false,
+          error: "Each transaction date must be in YYYY-MM-DD format.",
+        };
+      }
+      const gateway =
+        typeof obj.gateway === "string" ? obj.gateway.trim().slice(0, 120) : "";
+      if (!gateway) {
+        return { ok: false, error: "Each transaction requires a payment gateway." };
+      }
+      const transactionId =
+        typeof obj.transactionId === "string"
+          ? obj.transactionId.trim().slice(0, 120)
+          : "";
+      const amount = Number(obj.amount);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return {
+          ok: false,
+          error: "Each transaction amount must be greater than zero.",
+        };
+      }
+      transactions.push({
+        id:
+          typeof obj.id === "string" && obj.id.trim()
+            ? obj.id.trim().slice(0, 64)
+            : crypto.randomUUID(),
+        date,
+        gateway,
+        transactionId,
+        amount,
+      });
+    }
+  }
+
+  return {
+    ok: true,
+    data: {
+      number,
+      manualCancelled: Boolean(record.manualCancelled),
+      invoiceDate,
+      dueDate,
+      clientId,
+      clientName,
+      clientAddress,
+      items,
+      credit,
+      transactions,
+    },
+  };
+}
+
+export function validateMarkPaidInput(
+  payload: unknown
+):
+  | {
+      ok: true;
+      data: {
+        date: string;
+        gateway: string;
+        transactionId: string;
+        amount: number;
+      };
+    }
+  | { ok: false; error: string } {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "Invalid payment payload." };
+  }
+  const record = payload as Record<string, unknown>;
+  const date = typeof record.date === "string" ? record.date.trim() : "";
+  if (!DATE_YYYY_MM_DD.test(date)) {
+    return { ok: false, error: "Transaction date must be in YYYY-MM-DD format." };
+  }
+  const gateway =
+    typeof record.gateway === "string" ? record.gateway.trim().slice(0, 120) : "";
+  if (!gateway) {
+    return { ok: false, error: "Payment gateway is required." };
+  }
+  const transactionId =
+    typeof record.transactionId === "string"
+      ? record.transactionId.trim().slice(0, 120)
+      : "";
+  const amount = Number(record.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return { ok: false, error: "Payment amount must be greater than zero." };
+  }
+  return {
+    ok: true,
+    data: { date, gateway, transactionId, amount },
+  };
+}
+
+export function validateInvoiceClientInput(
+  payload: unknown
+): { ok: true; data: { name: string; address: string } } | { ok: false; error: string } {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "Invalid client payload." };
+  }
+  const record = payload as Record<string, unknown>;
+  const name = typeof record.name === "string" ? record.name.trim() : "";
+  if (!name) {
+    return { ok: false, error: "Client name is required." };
+  }
+  if (name.length > 160) {
+    return { ok: false, error: "Client name must be 160 characters or fewer." };
+  }
+  const address =
+    typeof record.address === "string"
+      ? record.address.trim().slice(0, 600)
+      : "";
+  return { ok: true, data: { name, address } };
+}
+
+export function normalizeCurrencyFormat(value: unknown): CurrencyFormat {
+  if (
+    typeof value === "string" &&
+    (CURRENCY_FORMATS as readonly string[]).includes(value)
+  ) {
+    return value as CurrencyFormat;
+  }
+  return "WHMCS_IDR";
+}
+
+export function validateInvoiceSettingsInput(
+  payload: unknown
+): { ok: true; data: InvoiceSettings } | { ok: false; error: string } {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "Invalid settings payload." };
+  }
+  const record = payload as Record<string, unknown>;
+  const issuerName =
+    typeof record.issuerName === "string" ? record.issuerName.trim() : "";
+  if (!issuerName) {
+    return { ok: false, error: "Issuer name is required." };
+  }
+  if (issuerName.length > 120) {
+    return { ok: false, error: "Issuer name must be 120 characters or fewer." };
+  }
+  const issuerSubtitle =
+    typeof record.issuerSubtitle === "string"
+      ? record.issuerSubtitle.trim().slice(0, 160)
+      : "";
+  const logoDataUrl =
+    typeof record.logoDataUrl === "string"
+      ? record.logoDataUrl.trim().slice(0, 200_000)
+      : "";
+  if (
+    logoDataUrl &&
+    !logoDataUrl.startsWith("data:image/") &&
+    !logoDataUrl.startsWith("https://") &&
+    !logoDataUrl.startsWith("http://")
+  ) {
+    return {
+      ok: false,
+      error: "Logo override must be an image data URL or http(s) URL.",
+    };
+  }
+
+  const startingNumber = Number(record.startingNumber);
+  if (
+    !Number.isInteger(startingNumber) ||
+    startingNumber < 1 ||
+    startingNumber > 999_999_999
+  ) {
+    return {
+      ok: false,
+      error: "Starting invoice number must be a positive integer.",
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      issuerName,
+      issuerSubtitle,
+      logoDataUrl,
+      currencyFormat: normalizeCurrencyFormat(record.currencyFormat),
+      startingNumber,
     },
   };
 }

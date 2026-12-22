@@ -172,3 +172,57 @@ export function NextArrowIcon(props: IconProps) {
     </BaseSvg>
   );
 }
+
+export function PrinterIcon(props: IconProps) {
+  return (
+    <BaseSvg {...props}>
+      <path d="M5.5 7V3.75H14.5V7" />
+      <rect x="3.5" y="7" width="13" height="6.5" rx="1.5" />
+      <rect x="6" y="11.5" width="8" height="4.75" rx="1" fill="currentColor" fillOpacity="0.12" />
+      <path d="M6 13.5H14" />
+    </BaseSvg>
+  );
+}
+
+export function SettingsIcon(props: IconProps) {
+  return (
+    <BaseSvg {...props}>
+      <circle cx="10" cy="10" r="2.75" />
+      <path d="M10 3.25V5M10 15V16.75M3.25 10H5M15 10H16.75M5.23 5.23L6.47 6.47M13.53 13.53L14.77 14.77M14.77 5.23L13.53 6.47M6.47 13.53L5.23 14.77" />
+    </BaseSvg>
+  );
+}
+
+export function ArrowLeftIcon(props: IconProps) {
+  return (
+    <BaseSvg {...props}>
+      <path d="M15.75 10H4.25" />
+      <path d="M9.25 5L4.25 10L9.25 15" />
+    </BaseSvg>
+  );
+}
+
+export function DuplicateIcon(props: IconProps) {
+  return (
+    <BaseSvg {...props}>
+      <rect x="7" y="7" width="9.5" height="9.5" rx="1.5" />
+      <path d="M13 4.25H5.25C4.42 4.25 3.75 4.92 3.75 5.75V13.5" />
+    </BaseSvg>
+  );
+}
+
+export function ChevronUpIcon(props: IconProps) {
+  return (
+    <BaseSvg {...props}>
+      <path d="M5.5 12.25L10 7.75L14.5 12.25" />
+    </BaseSvg>
+  );
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <BaseSvg {...props}>
+      <path d="M5.5 7.75L10 12.25L14.5 7.75" />
+    </BaseSvg>
+  );
+}

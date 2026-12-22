@@ -19,6 +19,7 @@
 - **Why the Links and Snippets tabs**: Both surfaces answer the same daily question (which text or link do I reuse right now), so they share one header, one tab strip, and one footer instead of a second page; the active tab is marked by a 2px chalk underline on the header hairline, matching the /go prefix motif without adding a second navigation layer.
 - **Why the copy-recency chip**: A chip inverted to chalk (`#F4F4F6` fill, `#09090B` ink) marks a snippet copied in the last 30 minutes, giving one glanceable "already sent today" signal without introducing a new hue to the monochrome palette.
 - **Why the Copy Next button carries the next arrow glyph**: The arrow reads as rotation order (oldest copy timestamp first), so the fastest action in the tab explains itself before it is pressed.
+- **Why the Invoices tab uses a subtle amber accent and white A4 preview**: The `#F2AC34` dot/underline ties the Invoices tab and header badge to the Archie Solutions emblem without breaking the permanent dark dashboard chrome, while the `#FFFFFF` A4 preview sheet gives an exact WYSIWYG match for print and vector PDF output.
 
 ## Verified Contrast Tokens (WCAG AA)
 

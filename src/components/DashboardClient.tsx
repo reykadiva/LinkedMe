@@ -5,6 +5,9 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   LINK_CATEGORIES,
+  type InvoiceClient,
+  type InvoiceItem,
+  type InvoiceSettings,
   type LinkCategory,
   type LinkItem,
   type LinkStatusCheck,
@@ -13,6 +16,7 @@ import {
   type SortField,
   type SortOrder,
 } from "@/lib/types";
+import { ArchieLogo } from "./ArchieLogo";
 import { BackupModal } from "./BackupModal";
 import { CommandPalette } from "./CommandPalette";
 import {
@@ -28,6 +32,7 @@ import {
   SearchIcon,
   TrashIcon,
 } from "./Icons";
+import { InvoicesPanel } from "./InvoicesPanel";
 import { LinkFormModal } from "./LinkFormModal";
 import { SnippetsPanel } from "./SnippetsPanel";
 import { ToastRegion, type ToastItem } from "./ToastRegion";
@@ -38,9 +43,14 @@ interface DashboardClientProps {
   configuredBaseUrl: string;
   initialSnippets: SnippetItem[];
   initialSnippetsError: string | null;
+  initialInvoices: InvoiceItem[];
+  initialInvoiceSettings: InvoiceSettings;
+  initialInvoiceClients: InvoiceClient[];
+  initialNextInvoiceNumber: string;
+  initialInvoicesError: string | null;
 }
 
-type DashboardTab = "links" | "snippets";
+type DashboardTab = "links" | "snippets" | "invoices";
 
 function formatRelativeTimestamp(iso: string | null): string {
   if (!iso) return "Never accessed";
@@ -138,12 +148,27 @@ export function DashboardClient({
   configuredBaseUrl,
   initialSnippets,
   initialSnippetsError,
+  initialInvoices,
+  initialInvoiceSettings,
+  initialInvoiceClients,
+  initialNextInvoiceNumber,
+  initialInvoicesError,
 }: DashboardClientProps) {
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<DashboardTab>("links");
   const [links, setLinks] = useState<LinkItem[]>(initialLinks);
   const [snippets, setSnippets] = useState<SnippetItem[]>(initialSnippets);
+  const [invoices, setInvoices] = useState<InvoiceItem[]>(initialInvoices);
+  const [invoiceSettings, setInvoiceSettings] = useState<InvoiceSettings>(
+    initialInvoiceSettings
+  );
+  const [invoiceClients, setInvoiceClients] = useState<InvoiceClient[]>(
+    initialInvoiceClients
+  );
+  const [nextInvoiceNumber, setNextInvoiceNumber] = useState<string>(
+    initialNextInvoiceNumber
+  );
   const [loadError, setLoadError] = useState<string | null>(initialError);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -173,6 +198,7 @@ export function DashboardClient({
   const tabRefs = useRef<Record<DashboardTab, HTMLButtonElement | null>>({
     links: null,
     snippets: null,
+    invoices: null,
   });
 
   function selectTab(tab: DashboardTab) {
@@ -184,9 +210,16 @@ export function DashboardClient({
     event: ReactKeyboardEvent<HTMLButtonElement>,
     tab: DashboardTab
   ) {
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+    const order: DashboardTab[] = ["links", "snippets", "invoices"];
+    const idx = order.indexOf(tab);
+    if (event.key === "ArrowRight") {
       event.preventDefault();
-      selectTab(tab === "links" ? "snippets" : "links");
+      selectTab(order[(idx + 1) % order.length]);
+      return;
+    }
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      selectTab(order[(idx - 1 + order.length) % order.length]);
       return;
     }
     if (event.key === "Home") {
@@ -196,7 +229,7 @@ export function DashboardClient({
     }
     if (event.key === "End") {
       event.preventDefault();
-      selectTab("snippets");
+      selectTab("invoices");
     }
   }
 
@@ -615,6 +648,12 @@ export function DashboardClient({
                   {snippets.length}{" "}
                   {snippets.length === 1 ? "snippet" : "snippets"} saved
                 </>
+              ) : activeTab === "invoices" ? (
+                <>
+                  {invoices.length}{" "}
+                  {invoices.length === 1 ? "invoice" : "invoices"} ·{" "}
+                  {invoiceSettings.issuerName}
+                </>
               ) : (
                 <>
                   {summaryCounts.total}{" "}
@@ -678,6 +717,17 @@ export function DashboardClient({
                 </button>
               </>
             )}
+            <div className="hidden sm:inline-flex items-center gap-2 min-h-11 rounded-md border border-[#2A2A32] bg-[#111115] px-3 text-xs text-[#BDBDC7]">
+              <ArchieLogo
+                variant="dark"
+                size={16}
+                logoDataUrl={invoiceSettings.logoDataUrl}
+              />
+              <span className="font-medium text-[#F4F4F6]">
+                {invoiceSettings.issuerName}
+              </span>
+            </div>
+
             <button
               type="button"
               onClick={handleLogout}
@@ -740,6 +790,34 @@ export function DashboardClient({
             <span>Snippets</span>
             <span className="font-mono text-xs opacity-70">
               {snippets.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            id="tab-invoices"
+            aria-selected={activeTab === "invoices"}
+            aria-controls="panel-invoices"
+            tabIndex={activeTab === "invoices" ? 0 : -1}
+            ref={(node) => {
+              tabRefs.current.invoices = node;
+            }}
+            onClick={() => setActiveTab("invoices")}
+            onKeyDown={(event) => handleTabKeyDown(event, "invoices")}
+            className={`inline-flex items-center gap-1.5 min-h-11 px-3 text-sm border-b-2 -mb-px transition-colors ${
+              activeTab === "invoices"
+                ? "border-[#F2AC34] text-[#F4F4F6] font-medium"
+                : "border-transparent text-[#9494A1] hover:text-[#BDBDC7]"
+            }`}
+          >
+            <span
+              className="w-1.5 h-1.5 rounded-full bg-[#F2AC34]"
+              aria-hidden="true"
+            />
+            <span>Invoices</span>
+            <span className="font-mono text-xs opacity-70">
+              {invoices.length}
             </span>
           </button>
         </div>
@@ -1225,7 +1303,7 @@ export function DashboardClient({
             )}
           </main>
         </div>
-      ) : (
+      ) : activeTab === "snippets" ? (
         <div
           role="tabpanel"
           id="panel-snippets"
@@ -1237,6 +1315,27 @@ export function DashboardClient({
             snippets={snippets}
             setSnippets={setSnippets}
             initialError={initialSnippetsError}
+            onNotify={pushToast}
+          />
+        </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="panel-invoices"
+          aria-labelledby="tab-invoices"
+          tabIndex={-1}
+          className="flex flex-col flex-1"
+        >
+          <InvoicesPanel
+            invoices={invoices}
+            setInvoices={setInvoices}
+            settings={invoiceSettings}
+            setSettings={setInvoiceSettings}
+            clients={invoiceClients}
+            setClients={setInvoiceClients}
+            nextInvoiceNumber={nextInvoiceNumber}
+            setNextInvoiceNumber={setNextInvoiceNumber}
+            initialError={initialInvoicesError}
             onNotify={pushToast}
           />
         </div>

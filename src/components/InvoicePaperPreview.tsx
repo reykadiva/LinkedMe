@@ -53,11 +53,11 @@ export function InvoicePaperPreview({
     >
       {/* Diagonal Corner Status Ribbon */}
       <div
-        className="pointer-events-none absolute top-0 right-0 w-36 h-36 overflow-hidden"
+        className="invoice-print-exact pointer-events-none absolute top-0 right-0 w-36 h-36 overflow-hidden"
         aria-label={`Invoice status: ${invoice.status}`}
       >
         <div
-          className={`absolute top-[26px] -right-[38px] w-44 py-1.5 text-center text-xs font-bold tracking-wider uppercase rotate-45 shadow-sm ${getRibbonStyle(
+          className={`invoice-print-exact absolute top-[26px] -right-[38px] w-44 py-1.5 text-center text-xs font-bold tracking-wider uppercase rotate-45 shadow-sm ${getRibbonStyle(
             invoice.status
           )}`}
         >
@@ -68,7 +68,7 @@ export function InvoicePaperPreview({
       <div className="p-8 sm:p-11 flex flex-col min-h-[1040px]">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-[#E4E4E7]">
-          <div className="flex items-center gap-3.5">
+          <div className="invoice-print-exact flex items-center gap-3.5">
             <ArchieLogo
               variant="paper"
               size={46}
@@ -131,7 +131,7 @@ export function InvoicePaperPreview({
         <div className="border border-[#D4D4D8] rounded-sm overflow-hidden">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="bg-[#F4F4F5] border-b border-[#D4D4D8]">
+              <tr className="invoice-print-exact bg-[#F4F4F5] border-b border-[#D4D4D8]">
                 <th className="px-3.5 py-2.5 text-xs font-semibold text-[#18181B]">
                   Description
                 </th>
@@ -198,7 +198,7 @@ export function InvoicePaperPreview({
                   {formatCurrency(invoice.credit, settings.currencyFormat)}
                 </td>
               </tr>
-              <tr className="bg-[#F4F4F5]">
+              <tr className="invoice-print-exact bg-[#F4F4F5]">
                 <td
                   colSpan={3}
                   className="px-3.5 py-2.5 text-xs font-bold text-[#18181B] text-right"
@@ -221,7 +221,7 @@ export function InvoicePaperPreview({
           <div className="border border-[#D4D4D8] rounded-sm overflow-hidden">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="bg-[#F4F4F5] border-b border-[#D4D4D8]">
+                <tr className="invoice-print-exact bg-[#F4F4F5] border-b border-[#D4D4D8]">
                   <th className="px-3 py-2 text-[11px] font-semibold text-[#18181B]">
                     Transaction Date
                   </th>

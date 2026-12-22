@@ -720,7 +720,7 @@ export function InvoicesPanel({
         </div>
       ) : (
         /* Split-Screen Editor + Live Preview */
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5">
+        <div className="print-preview-shell max-w-[1440px] mx-auto px-4 sm:px-6 py-5">
           {/* Mobile Edit/Preview Toggle */}
           <div className="no-print lg:hidden flex items-center gap-2 mb-4">
             <button
@@ -747,7 +747,7 @@ export function InvoicesPanel({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="print-preview-shell grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left Panel: Invoice Generator */}
             <section
               aria-label="Invoice Generator"
@@ -1450,7 +1450,7 @@ export function InvoicesPanel({
             {/* Right Panel: Live A4 Invoice Preview */}
             <section
               aria-label="Live Invoice Preview"
-              className={`lg:col-span-7 rounded-lg border border-[#2A2A32] bg-[#111115] overflow-hidden print:border-none print:bg-white ${
+              className={`print-preview-shell lg:col-span-7 rounded-lg border border-[#2A2A32] bg-[#111115] overflow-hidden print:block! print:border-none print:bg-white ${
                 mobilePane === "edit" ? "hidden lg:block" : "block"
               }`}
             >
@@ -1485,7 +1485,7 @@ export function InvoicesPanel({
                 </div>
               </div>
 
-              <div className="p-4 sm:p-6 bg-[#09090B] overflow-auto print:p-0 print:bg-white print:overflow-visible">
+              <div className="print-preview-shell p-4 sm:p-6 bg-[#09090B] overflow-auto print:p-0 print:bg-white print:overflow-visible">
                 <InvoicePaperPreview
                   invoice={previewInvoice}
                   settings={settings}

@@ -631,7 +631,7 @@ export function DashboardClient({
   }
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#09090B] text-[#F4F4F6]">
+    <div className="print-root-shell min-h-dvh flex flex-col bg-[#09090B] text-[#F4F4F6]">
       <header className="sticky top-0 z-30 border-b border-[#2A2A32] bg-[#09090B]/95 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">

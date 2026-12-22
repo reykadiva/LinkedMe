@@ -116,19 +116,23 @@
 }
 
 @page {
-  size: A4;
+  size: A4 portrait;
   margin: 0;
 }
 
 @media print {
+  :root,
   html,
   body {
+    color-scheme: light !important;
     background: #ffffff !important;
+    background-color: #ffffff !important;
     color: #18181b !important;
     margin: 0 !important;
     padding: 0 !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
   }
 
   header,
@@ -140,12 +144,41 @@
     display: none !important;
   }
 
+  .print-root-shell,
+  #main-content,
+  .print-preview-shell {
+    display: block !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #18181b !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
   .invoice-print-sheet {
+    display: block !important;
     transform: none !important;
     box-shadow: none !important;
     border: none !important;
-    max-width: none !important;
-    width: 100% !important;
-    min-height: 297mm !important;
+    width: 210mm !important;
+    max-width: 100% !important;
+    min-height: 296mm !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #18181b !important;
+    overflow: hidden !important;
+  }
+
+  .invoice-print-exact {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }
